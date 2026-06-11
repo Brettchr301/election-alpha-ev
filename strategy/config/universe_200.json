@@ -1,0 +1,2241 @@
+{
+  "schema_version": "2.0",
+  "frozen": true,
+  "frozen_at_utc": "2026-06-05",
+  "frozen_by": "PREREGISTRATION_200.md",
+  "mission": "Pre-registered universe of ~200 DIRECTIONAL strategies on resolved election prediction markets; find any with REAL, fee-surviving, OUT-OF-SAMPLE, data-snooping-CORRECTED positive risk-adjusted EV, or prove none exists. The correction accounts for ALL enabled configs (N below).",
+  "data": {
+    "panel": ".\\historical\\resolved_markets_expanded.parquet",
+    "venues_real_money": [
+      "predictit",
+      "polymarket"
+    ],
+    "fees_module": ".\\historical\\fees.py",
+    "fees_applied_on": [
+      "entry",
+      "exit"
+    ]
+  },
+  "deferral_checks": {
+    "polls_table_present": false,
+    "oc_series_parquet": ".\\historical\\onchain\\oc_series.parquet",
+    "oc_series_present": false
+  },
+  "deferred_families": {
+    "F12": "DEFERRED: no polls table found in historical/ (checked polls.parquet/csv, polling.parquet, finegrain/polls.parquet). Excluded from run count.",
+    "F16": "DEFERRED: on-chain fills series absent (.\\historical\\onchain\\oc_series.parquet does not exist). Smart-money & flow families excluded from run count."
+  },
+  "dropped_families": {
+    "F6": "No derivable event windows beyond election_date (already used by F2). 0 configs."
+  },
+  "family_descriptions": {
+    "F1": "Favorite-longshot bias (buy fav / short longshot, hold-to-res)",
+    "F2": "Time-to-resolution convergence drift",
+    "F3": "Momentum (lookback L x move m x hold H)",
+    "F4": "Mean-reversion (fade move, partial-revert / fixed-H)",
+    "F5": "Carry / stale-price (flat path near resolution)",
+    "F6": "Calendar/event windows -- DROPPED (no derivable event windows beyond election_date already used by F2)",
+    "F7": "Extreme-favorite carry / sell-insurance (p>=0.90)",
+    "F8": "Cross-market relative-value / pairs (same race_group cointegration)",
+    "F9": "Lead-lag (liquid national/presidential leads down-ballot in same group)",
+    "F10": "Term-structure / calendar spreads (same race, near vs far horizon)",
+    "F11": "Volatility regimes (low-vol carry vs high-vol breakout)",
+    "F12": "Polls-vs-market divergence",
+    "F13": "Round-number / threshold behavior (0.50 / 0.90 stickiness vs breakout)",
+    "F14": "Resolution-bracket relative-value (adjacent-bracket implied-distribution smoothing)",
+    "F15": "ML return-prediction / stat-arb (ridge/gbm/rf on path features, strict walk-forward)",
+    "F16": "Smart-money follow (on-chain wallet PnL ranking)"
+  },
+  "n_configs_total_enabled": 192,
+  "configs_by_family": {
+    "F1": 32,
+    "F2": 32,
+    "F3": 24,
+    "F4": 16,
+    "F5": 8,
+    "F7": 12,
+    "F8": 8,
+    "F9": 8,
+    "F10": 8,
+    "F11": 8,
+    "F13": 8,
+    "F14": 4,
+    "F15": 24
+  },
+  "sizing_options": {
+    "flat": "fixed unit notional",
+    "frac_kelly": "quarter-Kelly using TRAIN-only edge estimate"
+  },
+  "anti_overfit": {
+    "walk_forward": "TRAIN on earlier cycles, EVALUATE on held-out later cycle",
+    "splits": [
+      {
+        "train": [
+          2018
+        ],
+        "test": 2020
+      },
+      {
+        "train": [
+          2018,
+          2020
+        ],
+        "test": 2022
+      },
+      {
+        "train": [
+          2018,
+          2020,
+          2022
+        ],
+        "test": 2024
+      }
+    ],
+    "corrections": [
+      "Whites_Reality_Check",
+      "Hansen_SPA",
+      "Deflated_Sharpe_Ratio"
+    ],
+    "correction_trial_count": 192,
+    "placebo": "shuffle outcome within race_group_id -> EV collapses to ~0",
+    "no_skill_control": "random side + random interior entry, hold-to-res -> EV ~ 0 (<=0 after fees)"
+  },
+  "configs": [
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.6,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 0
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.6,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 1
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.6,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 2
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.6,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 3
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.65,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 4
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.65,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 5
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.65,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 6
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.65,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 7
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.7,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 8
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.7,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 9
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.7,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 10
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.7,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 11
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.75,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 12
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.75,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 13
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.75,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 14
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.75,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 15
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.8,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 16
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.8,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 17
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.8,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 18
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.8,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 19
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.85,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 20
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.85,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 21
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.85,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 22
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.85,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 23
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.9,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 24
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.9,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 25
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.9,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 26
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.9,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 27
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.95,
+        "side": "long_favorite"
+      },
+      "sizing": "flat",
+      "config_id": 28
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.95,
+        "side": "long_favorite"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 29
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.95,
+        "side": "short_longshot"
+      },
+      "sizing": "flat",
+      "config_id": 30
+    },
+    {
+      "family": "F1",
+      "name": "favorite_longshot",
+      "params": {
+        "threshold": 0.95,
+        "side": "short_longshot"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 31
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 32
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 33
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 34
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 35
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 36
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 37
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 38
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 45,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 39
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 40
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 41
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 42
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 43
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 44
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 45
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 46
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 21,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 47
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 48
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 49
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 50
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 51
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 52
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 53
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 54
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 7,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 55
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 56
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "favorite",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 57
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 58
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "favorite",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 59
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 60
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "underdog",
+        "band": 0.6,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 61
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 62
+    },
+    {
+      "family": "F2",
+      "name": "time_to_resolution",
+      "params": {
+        "entry_T": 2,
+        "side": "underdog",
+        "band": 0.8,
+        "exit": "exit_at_inner_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 63
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.05,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 64
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.05,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 65
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.05,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 66
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.05,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 67
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.12,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 68
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.12,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 69
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.12,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 70
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 3,
+        "m": 0.12,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 71
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.05,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 72
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.05,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 73
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.05,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 74
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.05,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 75
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 76
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 77
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 78
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 79
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.05,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 80
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.05,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 81
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.05,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 82
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.05,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 83
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.12,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 84
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.12,
+        "H": 5,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 85
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.12,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 86
+    },
+    {
+      "family": "F3",
+      "name": "momentum",
+      "params": {
+        "L": 14,
+        "m": 0.12,
+        "H": 14,
+        "exit": "reversal_stop"
+      },
+      "sizing": "flat",
+      "config_id": 87
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.06,
+        "H": 5,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 88
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.06,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 89
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.06,
+        "H": 14,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 90
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.06,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 91
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.12,
+        "H": 5,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 92
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.12,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 93
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.12,
+        "H": 14,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 94
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 2,
+        "m": 0.12,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 95
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.06,
+        "H": 5,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 96
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.06,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 97
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.06,
+        "H": 14,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 98
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.06,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 99
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 5,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 100
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 5,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 101
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 14,
+        "exit": "partial_revert"
+      },
+      "sizing": "flat",
+      "config_id": 102
+    },
+    {
+      "family": "F4",
+      "name": "mean_reversion",
+      "params": {
+        "L": 7,
+        "m": 0.12,
+        "H": 14,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 103
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 10,
+        "eps": 0.03,
+        "D": 10
+      },
+      "sizing": "flat",
+      "config_id": 104
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 10,
+        "eps": 0.03,
+        "D": 4
+      },
+      "sizing": "flat",
+      "config_id": 105
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 10,
+        "eps": 0.06,
+        "D": 10
+      },
+      "sizing": "flat",
+      "config_id": 106
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 10,
+        "eps": 0.06,
+        "D": 4
+      },
+      "sizing": "flat",
+      "config_id": 107
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 30,
+        "eps": 0.03,
+        "D": 10
+      },
+      "sizing": "flat",
+      "config_id": 108
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 30,
+        "eps": 0.03,
+        "D": 4
+      },
+      "sizing": "flat",
+      "config_id": 109
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 30,
+        "eps": 0.06,
+        "D": 10
+      },
+      "sizing": "flat",
+      "config_id": 110
+    },
+    {
+      "family": "F5",
+      "name": "carry_stale",
+      "params": {
+        "W": 30,
+        "eps": 0.06,
+        "D": 4
+      },
+      "sizing": "flat",
+      "config_id": 111
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.9,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 112
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.9,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 113
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.9,
+        "exit": "exit_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 114
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.9,
+        "exit": "exit_Tk"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 115
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.93,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 116
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.93,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 117
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.93,
+        "exit": "exit_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 118
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.93,
+        "exit": "exit_Tk"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 119
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.96,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "flat",
+      "config_id": 120
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.96,
+        "exit": "hold_to_resolution"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 121
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.96,
+        "exit": "exit_Tk"
+      },
+      "sizing": "flat",
+      "config_id": 122
+    },
+    {
+      "family": "F7",
+      "name": "extreme_favorite_carry",
+      "params": {
+        "threshold": 0.96,
+        "exit": "exit_Tk"
+      },
+      "sizing": "frac_kelly",
+      "config_id": 123
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.0,
+        "horizon": 10,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 124
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.0,
+        "horizon": 10,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 125
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.0,
+        "horizon": 30,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 126
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.0,
+        "horizon": 30,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 127
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.5,
+        "horizon": 10,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 128
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.5,
+        "horizon": 10,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 129
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.5,
+        "horizon": 30,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 130
+    },
+    {
+      "family": "F8",
+      "name": "cross_market_pairs",
+      "params": {
+        "z_entry": 2.5,
+        "horizon": 30,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 131
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 2,
+        "move": 0.08,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 132
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 2,
+        "move": 0.08,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 133
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 2,
+        "move": 0.15,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 134
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 2,
+        "move": 0.15,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 135
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 5,
+        "move": 0.08,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 136
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 5,
+        "move": 0.08,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 137
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 5,
+        "move": 0.15,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 138
+    },
+    {
+      "family": "F9",
+      "name": "lead_lag",
+      "params": {
+        "lag": 5,
+        "move": 0.15,
+        "exit": "fixed_H"
+      },
+      "sizing": "flat",
+      "config_id": 139
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 7,
+        "far_T": 45,
+        "side": "long_near"
+      },
+      "sizing": "flat",
+      "config_id": 140
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 7,
+        "far_T": 45,
+        "side": "short_near"
+      },
+      "sizing": "flat",
+      "config_id": 141
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 7,
+        "far_T": 90,
+        "side": "long_near"
+      },
+      "sizing": "flat",
+      "config_id": 142
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 7,
+        "far_T": 90,
+        "side": "short_near"
+      },
+      "sizing": "flat",
+      "config_id": 143
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 21,
+        "far_T": 45,
+        "side": "long_near"
+      },
+      "sizing": "flat",
+      "config_id": 144
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 21,
+        "far_T": 45,
+        "side": "short_near"
+      },
+      "sizing": "flat",
+      "config_id": 145
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 21,
+        "far_T": 90,
+        "side": "long_near"
+      },
+      "sizing": "flat",
+      "config_id": 146
+    },
+    {
+      "family": "F10",
+      "name": "term_structure",
+      "params": {
+        "near_T": 21,
+        "far_T": 90,
+        "side": "short_near"
+      },
+      "sizing": "flat",
+      "config_id": 147
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 14,
+        "regime": "low",
+        "action": "carry"
+      },
+      "sizing": "flat",
+      "config_id": 148
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 14,
+        "regime": "low",
+        "action": "breakout"
+      },
+      "sizing": "flat",
+      "config_id": 149
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 14,
+        "regime": "high",
+        "action": "carry"
+      },
+      "sizing": "flat",
+      "config_id": 150
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 14,
+        "regime": "high",
+        "action": "breakout"
+      },
+      "sizing": "flat",
+      "config_id": 151
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 30,
+        "regime": "low",
+        "action": "carry"
+      },
+      "sizing": "flat",
+      "config_id": 152
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 30,
+        "regime": "low",
+        "action": "breakout"
+      },
+      "sizing": "flat",
+      "config_id": 153
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 30,
+        "regime": "high",
+        "action": "carry"
+      },
+      "sizing": "flat",
+      "config_id": 154
+    },
+    {
+      "family": "F11",
+      "name": "vol_regime",
+      "params": {
+        "vol_win": 30,
+        "regime": "high",
+        "action": "breakout"
+      },
+      "sizing": "flat",
+      "config_id": 155
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.5,
+        "mode": "stick",
+        "H": 5
+      },
+      "sizing": "flat",
+      "config_id": 156
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.5,
+        "mode": "stick",
+        "H": 14
+      },
+      "sizing": "flat",
+      "config_id": 157
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.5,
+        "mode": "break",
+        "H": 5
+      },
+      "sizing": "flat",
+      "config_id": 158
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.5,
+        "mode": "break",
+        "H": 14
+      },
+      "sizing": "flat",
+      "config_id": 159
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.9,
+        "mode": "stick",
+        "H": 5
+      },
+      "sizing": "flat",
+      "config_id": 160
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.9,
+        "mode": "stick",
+        "H": 14
+      },
+      "sizing": "flat",
+      "config_id": 161
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.9,
+        "mode": "break",
+        "H": 5
+      },
+      "sizing": "flat",
+      "config_id": 162
+    },
+    {
+      "family": "F13",
+      "name": "round_number",
+      "params": {
+        "level": 0.9,
+        "mode": "break",
+        "H": 14
+      },
+      "sizing": "flat",
+      "config_id": 163
+    },
+    {
+      "family": "F14",
+      "name": "bracket_rv",
+      "params": {
+        "z_entry": 1.5,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 164
+    },
+    {
+      "family": "F14",
+      "name": "bracket_rv",
+      "params": {
+        "z_entry": 1.5,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 165
+    },
+    {
+      "family": "F14",
+      "name": "bracket_rv",
+      "params": {
+        "z_entry": 2.5,
+        "exit": "hold_res"
+      },
+      "sizing": "flat",
+      "config_id": 166
+    },
+    {
+      "family": "F14",
+      "name": "bracket_rv",
+      "params": {
+        "z_entry": 2.5,
+        "exit": "converge"
+      },
+      "sizing": "flat",
+      "config_id": 167
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 168
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 169
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 170
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 171
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 172
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 173
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 174
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "ridge",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 175
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 176
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 177
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 178
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 179
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 180
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 181
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 182
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "gbm",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 183
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 184
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 1,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 185
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 186
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 1,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 187
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "flat",
+      "config_id": 188
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 5,
+        "pred_thr": 0.02
+      },
+      "sizing": "frac_kelly",
+      "config_id": 189
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "flat",
+      "config_id": 190
+    },
+    {
+      "family": "F15",
+      "name": "ml_return_pred",
+      "params": {
+        "model": "rf",
+        "horizon": 5,
+        "pred_thr": 0.05
+      },
+      "sizing": "frac_kelly",
+      "config_id": 191
+    }
+  ]
+}

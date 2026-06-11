@@ -1,0 +1,455 @@
+[
+  {
+    "name": "PCA national-environment 1-factor residual reversion (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Daily co-movement across live races is dominated by a single national-environment factor; idiosyncratic deviations from the factor-implied price are noise that mean-reverts faster than the factor itself, so fading the residual (while neutralizing factor exposure) harvests reversion without taking a directional national bet.",
+    "signal": "For each day t, compute logit(p) for all live races, PCA on the panel of daily logit changes over a trailing causal window; reconstruct each race from the top-1 PC; residual r_i = logit(p_i) - PC1_reconstruction_i; standardize r_i by trailing residual std to get z_i.",
+    "rule": "Enter SHORT YES where z_i>+2 (overpriced vs factor) and LONG YES where z_i<-2; size positions inverse to residual vol; set basket PC1-beta to ~0 by weighting; exit when |z_i|<0.5 or at T-7 to resolution; hard stop if PC1 explained-variance share drops below 0.4 (factor structure broke). All refits causal/trailing only.",
+    "params": {"n_factors": "1", "refit_window_days": "30", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "PC1-beta", "min_explained_var": "0.4"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60 concurrent live races/day across >=3 cycles","on_hand": true},
+      {"name":"features_v2","granularity":"daily","fields":["market_id","date","drift_7d","drift_30d","consensus_spread"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PCA 1-factor residual reversion - 7d refit (fast)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "A short refit window tracks regime shifts in the national factor faster; if reversion edge exists it should be sharper but noisier on a 7d window.",
+    "signal": "Same residual z-score as base, but PCA refit on a trailing 7-day window of daily logit changes.",
+    "rule": "Identical entry/exit/sizing to base template; only refit_window_days=7.",
+    "params": {"n_factors": "1", "refit_window_days": "7", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "PC1-beta", "min_explained_var": "0.4"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60","on_hand": true},
+      {"name":"features_v2","granularity":"daily","fields":["market_id","date","drift_7d","drift_30d"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PCA 1-factor residual reversion - 90d refit (slow)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "A long, stable factor estimate reduces estimation noise and avoids chasing transient co-movement; residuals are cleaner but factor may be stale across a cycle.",
+    "signal": "Same residual z-score as base, PCA refit on trailing 90-day window.",
+    "rule": "Identical to base; refit_window_days=90.",
+    "params": {"n_factors": "1", "refit_window_days": "90", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "PC1-beta", "min_explained_var": "0.4"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "PCA residual reversion - 3-factor neutralized",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Beyond a national factor, PC2/PC3 capture region/demographic and chamber structure; removing 3 PCs leaves a purer idiosyncratic residual to fade, reducing false signals from systematic geo moves.",
+    "signal": "Residual after reconstructing from top-3 PCs; z-score standardized by trailing residual std.",
+    "rule": "Enter on |z|>2 long/short as base; neutralize basket exposure to PC1, PC2, PC3 simultaneously (multi-factor beta-hedge); exit |z|<0.5 or T-7.",
+    "params": {"n_factors": "3", "refit_window_days": "30", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "PC1-PC2-PC3-beta", "min_explained_var": "0.5"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle","region","chamber"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PCA residual reversion - 5-factor over-neutralized (overfit probe)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Stripping 5 PCs likely overfits the panel and removes genuine reversion signal along with noise; included as a deliberate over-neutralization probe to map the bias/variance curve across n_factors.",
+    "signal": "Residual after top-5 PC reconstruction; z-score on trailing residual std.",
+    "rule": "Same as 3-factor variant but n_factors=5, neutralize to all 5 PCs.",
+    "params": {"n_factors": "5", "refit_window_days": "30", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "PC1-5-beta", "min_explained_var": "0.6"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"100","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "PCA residual reversion - entry_z 1.5 (looser)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "A lower entry threshold trades more often and increases N for statistical power, at the cost of weaker per-trade edge and more fee drag.",
+    "signal": "Same 1-factor residual z-score as base.",
+    "rule": "Enter on |z|>1.5; exit |z|<0.5; all else identical to base.",
+    "params": {"n_factors": "1", "refit_window_days": "30", "entry_z": "1.5", "exit_z": "0.5", "neutralization": "PC1-beta"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PCA residual reversion - entry_z 3.0 (strict, tail-only)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Only extreme residuals are genuine mispricings rather than legitimate idiosyncratic news; a strict cutoff trades rarely but with higher per-trade edge.",
+    "signal": "Same 1-factor residual z-score.",
+    "rule": "Enter |z|>3.0; exit |z|<0.5; else identical to base.",
+    "params": {"n_factors": "1", "refit_window_days": "30", "entry_z": "3.0", "exit_z": "0.5", "neutralization": "PC1-beta"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-factor cross-sectional regression residual basket (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A small set of observable, pre-specified factors (Cook PVI partisan lean, incumbency, open-seat, region, days-to-election) explains most of the cross-section of implied win-margins; markets that price far from the regression fit are mispriced and revert. Unlike PCA this uses named/interpretable factors, allowing fundamentals-anchored neutralization.",
+    "signal": "Daily causal OLS: implied_logit_margin_i ~ b0 + b1*PVI_i + b2*incumbent_i + b3*open_seat_i + b4*region_dummies + b5*days_to_elec; residual e_i; standardize by trailing residual RMSE to get z_i.",
+    "rule": "Long YES on the bottom-decile (most negative) residual (market too bearish vs fundamentals), short YES on top-decile; dollar-neutral and factor-neutral by construction (residuals are orthogonal to factors); rebalance daily; exit a leg when its residual decile crosses to the middle 60%; close all at T-3. Refit coefficients on trailing data only (no look-ahead on outcomes).",
+    "params": {"factors": "PVI,incumbency,open_seat,region,days_to_elec", "refit_window_days": "rolling-causal", "selection": "decile", "neutralization": "regression-orthogonal", "rebalance": "daily"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"80 races with fundamentals labels","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","open_seat","region","race_date"],"min_independent_N":"80","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-factor residual basket - quintile cutoffs",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Multi-factor cross-sectional regression residual basket (base template)",
+    "hypothesis": "Quintile (top/bottom 20%) sorting includes more names per leg, lowering idiosyncratic variance and raising N, trading some edge concentration for diversification.",
+    "signal": "Same regression residual z-score; sort into quintiles.",
+    "rule": "Long bottom quintile residuals, short top quintile; else identical to base.",
+    "params": {"factors": "PVI,incumbency,open_seat,region,days_to_elec", "selection": "quintile", "neutralization": "regression-orthogonal", "rebalance": "daily"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"80","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","open_seat","region"],"min_independent_N":"80","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-factor residual basket - tercile cutoffs (broad)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Multi-factor cross-sectional regression residual basket (base template)",
+    "hypothesis": "Tercile sorting maximizes diversification and N; if residual reversion is a weak but pervasive effect, broad baskets capture it best.",
+    "signal": "Same regression residual; sort into terciles.",
+    "rule": "Long bottom third, short top third; else identical to base.",
+    "params": {"selection": "tercile", "neutralization": "regression-orthogonal", "rebalance": "daily"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","cycle"],"min_independent_N":"60","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","open_seat","region"],"min_independent_N":"60","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Multi-factor residual basket - PVI-only parsimonious",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Multi-factor cross-sectional regression residual basket (base template)",
+    "hypothesis": "Most explanatory power may sit in a single partisan-lean factor; a one-factor PVI regression avoids overfitting weakly-identified incumbency/region coefficients with limited N per cross-section.",
+    "signal": "Residual from implied_logit_margin_i ~ b0 + b1*PVI_i only; z-standardized.",
+    "rule": "Decile long-short on the residual; identical to base otherwise.",
+    "params": {"factors": "PVI", "selection": "decile", "neutralization": "PVI-orthogonal"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"60","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI"],"min_independent_N":"60","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-factor residual basket - full interactions (rich model)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Multi-factor cross-sectional regression residual basket (base template)",
+    "hypothesis": "Incumbency advantage varies by region and by days-to-election; interaction terms produce a better-specified fit and cleaner residuals, if N supports the parameter count.",
+    "signal": "Residual from regression with PVI, incumbency, open_seat, region, days_to_elec PLUS incumbency*region and incumbency*days_to_elec interactions.",
+    "rule": "Decile long-short on residual; ridge-regularize to control the larger parameter set; else identical to base.",
+    "params": {"factors": "PVI,incumbency,open_seat,region,days_to_elec,inc*region,inc*days", "regularization": "ridge", "selection": "decile"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"120","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","open_seat","region"],"min_independent_N":"120","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "PC2 geo/demographic-lean long-short basket (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After the national factor (PC1), the second principal component loads on a regional/demographic lean axis; races whose PC2 residual is extreme are mispriced relative to peers sharing that geo lean, and revert PC1-neutrally.",
+    "signal": "PCA on trailing daily logit-changes; isolate PC2 loadings; residual_PC2_i = projection of logit(p_i) onto PC2 minus its cross-sectional fit; rank by PC2 residual.",
+    "rule": "Long bottom-decile PC2-residual, short top-decile, holding PC1-beta and dollar exposure ~0; rebalance daily; exit a leg when it leaves its decile; close at T-5.",
+    "params": {"factor_axis": "PC2", "refit_window_days": "30", "selection": "decile", "neutralization": "PC1-beta+dollar"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PC2 long-short - 14d refit variant",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PC2 geo/demographic-lean long-short basket (base template)",
+    "hypothesis": "The geo-lean factor may drift within a cycle; a 14-day refit balances stability against adaptiveness for PC2.",
+    "signal": "Same PC2 residual, PCA refit on trailing 14 days.",
+    "rule": "Identical to base; refit_window_days=14.",
+    "params": {"factor_axis": "PC2", "refit_window_days": "14", "selection": "decile", "neutralization": "PC1-beta+dollar"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PC2 long-short - sign-stabilized via region anchor",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PC2 geo/demographic-lean long-short basket (base template)",
+    "hypothesis": "PCA sign/order of PC2 is unstable across refits, corrupting a naive long-short; anchoring PC2 orientation to a fixed region-mean vector each refit removes a major implementation artifact and is a key robustness test of whether PC2 edge survives stabilization.",
+    "signal": "PC2 residual with each refit's PC2 sign flipped so its correlation with a fixed (e.g. South-vs-Northeast) lean vector is positive.",
+    "rule": "Decile long-short as base, using sign-stabilized PC2; else identical.",
+    "params": {"factor_axis": "PC2-anchored", "refit_window_days": "30", "selection": "decile", "neutralization": "PC1-beta+dollar", "sign_anchor": "region-lean-vector"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Incumbency factor-premium drift (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The cross-sectional coefficient on the incumbency dummy (the market-implied 'incumbency premium') itself drifts and mean-reverts over a cycle; when the estimated premium deviates from its trailing norm, a lean-neutral basket long/short on incumbents harvests the reversion of that factor coefficient.",
+    "signal": "Daily cross-sectional regression of implied_logit_margin on PVI + incumbency + open_seat; track fitted coefficient b_incumbency_t; compute deviation d_t = (b_incumbency_t - trailing_mean) / trailing_std.",
+    "rule": "When d_t > +k: short the incumbent-dummy exposure (short YES on incumbents, long YES on challengers), lean(PVI)-neutralized and dollar-neutral; when d_t < -k: opposite; flatten when |d_t|<0.5; k=1.5. Trailing mean/std on causal data only.",
+    "params": {"factor": "incumbency_coef", "k_sigma": "1.5", "neutralization": "PVI-neutral+dollar", "trailing_window_days": "45"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"100 incumbent+challenger races across cycles","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","incumbent","open_seat","PVI"],"min_independent_N":"100","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Incumbency premium drift - k=2.5 strict variant",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Incumbency factor-premium drift (base template)",
+    "hypothesis": "Only large coefficient excursions are genuine reverting dislocations; a strict k reduces churn and fee drag.",
+    "signal": "Same incumbency-coefficient deviation d_t.",
+    "rule": "Trade when |d_t|>2.5; flatten |d_t|<0.5; else identical to base.",
+    "params": {"factor": "incumbency_coef", "k_sigma": "2.5", "neutralization": "PVI-neutral+dollar", "trailing_window_days": "45"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"100","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","incumbent","open_seat","PVI"],"min_independent_N":"100","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Open-seat factor-premium drift",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Incumbency factor-premium drift (base template)",
+    "hypothesis": "Same coefficient-drift mechanism applied to the open-seat dummy: open-seat races carry a distinct uncertainty premium that drifts and reverts.",
+    "signal": "Fitted b_open_seat_t deviation from trailing norm.",
+    "rule": "Long/short open-seat-dummy exposure on |deviation|>1.5, lean+incumbency-neutralized; flatten <0.5.",
+    "params": {"factor": "open_seat_coef", "k_sigma": "1.5", "neutralization": "PVI+incumbency-neutral", "trailing_window_days": "45"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"60 open-seat races","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","open_seat","incumbent","PVI"],"min_independent_N":"60","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Factor-momentum: rank-persistence of residual returns (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Opposite to reversion: factor-orthogonal idiosyncratic returns may TREND over short horizons (information diffuses gradually into a race after a localized shock). Sorting on trailing residual return and going WITH it captures factor-neutral momentum. Including both reversion and momentum templates lets the dartboard adjudicate which (if either) survives.",
+    "signal": "Residualize daily logit-returns against top-3 PCs (factor-neutral idiosyncratic return); cumulate idiosyncratic return over trailing L days; rank cross-sectionally.",
+    "rule": "Long top-decile trailing idiosyncratic return, short bottom-decile; hold H days then re-rank; PC1-PC3-beta and dollar neutral; L=10, H=5.",
+    "params": {"lookback_L_days": "10", "hold_H_days": "5", "n_factors_neutralized": "3", "selection": "decile", "direction": "momentum"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true},
+      {"name":"features_v2","granularity":"daily","fields":["market_id","date","drift_7d","drift_30d"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Factor-momentum - L=20 H=10 (slower)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Factor-momentum: rank-persistence of residual returns (base template)",
+    "hypothesis": "A longer formation/holding horizon captures slower information diffusion and reduces turnover/fees.",
+    "signal": "Same factor-neutral idiosyncratic cumulative return, L=20.",
+    "rule": "Decile long-short, hold H=10; else identical to base.",
+    "params": {"lookback_L_days": "20", "hold_H_days": "10", "n_factors_neutralized": "3", "selection": "decile", "direction": "momentum"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Factor-momentum - L=5 H=2 (fast, post-shock drift)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Factor-momentum: rank-persistence of residual returns (base template)",
+    "hypothesis": "Short-horizon under-reaction to race-specific news produces a brief factor-neutral drift; a fast formation captures it before reversion sets in.",
+    "signal": "Factor-neutral idiosyncratic return cumulated over L=5.",
+    "rule": "Decile long-short, hold H=2; else identical to base.",
+    "params": {"lookback_L_days": "5", "hold_H_days": "2", "n_factors_neutralized": "3", "selection": "decile", "direction": "momentum"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Factor-momentum - 1-factor neutralization variant",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Factor-momentum: rank-persistence of residual returns (base template)",
+    "hypothesis": "Neutralizing only the national factor (PC1) preserves region-level trends in the 'idiosyncratic' return, testing whether momentum lives at the geo rather than race-specific level.",
+    "signal": "Residualize returns against PC1 only; cumulate over L=10.",
+    "rule": "Decile long-short, PC1-beta neutral only, hold H=5.",
+    "params": {"lookback_L_days": "10", "hold_H_days": "5", "n_factors_neutralized": "1", "selection": "decile", "direction": "momentum"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Risk-factor-neutral long-short on fundamentals mispricing score (base template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Combine a fundamentals-based fair-value (PVI+incumbency+generic-ballot prior) into a single mispricing score, then build a long-short basket that is explicitly neutral to a panel of risk factors (national, region, chamber, time-to-election), isolating the alpha component of the mispricing.",
+    "signal": "score_i = fundamentals_fair_logit_i - market_logit_i; then regress score_i on risk-factor exposures (PC1, region dummies, chamber, days_to_elec) and take the residual alpha_i.",
+    "rule": "Long top-decile alpha_i, short bottom-decile; weights solved so net exposure to every risk factor is ~0 (constrained optimization); rebalance daily; close at T-3.",
+    "params": {"risk_factors": "PC1,region,chamber,days_to_elec", "selection": "decile", "neutralization": "full-multi-factor-constrained", "fair_value": "PVI+incumbency+generic_ballot"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region","chamber"],"min_independent_N":"100","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","generic_ballot"],"min_independent_N":"100","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Risk-factor-neutral LS - region-neutral only",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Risk-factor-neutral long-short on fundamentals mispricing score (base template)",
+    "hypothesis": "Over-constraining the optimizer kills the signal; neutralizing only region exposure (the most likely confounder for a fundamentals score) preserves more alpha.",
+    "signal": "Same mispricing score, residualized against region dummies only.",
+    "rule": "Decile long-short, region-neutral + dollar-neutral; else identical.",
+    "params": {"risk_factors": "region", "selection": "decile", "neutralization": "region+dollar"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region"],"min_independent_N":"80","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent"],"min_independent_N":"80","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Risk-factor-neutral LS - dollar-neutral only (factor-exposed control)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Risk-factor-neutral long-short on fundamentals mispricing score (base template)",
+    "hypothesis": "Control arm: keep only dollar-neutrality and DON'T strip risk factors. If this beats the fully-neutralized version, the 'edge' is actually a directional factor bet (e.g. systematic favorite-longshot or national lean), not alpha. A deliberate diagnostic, not a believed winner.",
+    "signal": "Raw mispricing score (no risk-factor residualization).",
+    "rule": "Decile long-short, dollar-neutral only; compare PnL attribution against full-neutral base.",
+    "params": {"risk_factors": "none", "selection": "decile", "neutralization": "dollar-only", "role": "diagnostic-control"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent"],"min_independent_N":"80","on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Cross-venue factor residual reversion (Polymarket vs Kalshi loadings)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Two venues share the same national factor but estimate idiosyncratic residuals differently; a race whose Polymarket residual is extreme relative to its Kalshi residual on the SAME factor is venue-specifically mispriced and converges. This is residual-vs-residual, distinct from proven-null static cross-venue arb because it conditions on a shared estimated factor rather than raw price gaps.",
+    "signal": "Fit one common PC1 on the union panel; per race compute resid_poly_i and resid_kalshi_i; signal = resid_poly_i - resid_kalshi_i, z-standardized.",
+    "rule": "When signal>+2 short Polymarket YES / long Kalshi YES (and vice versa), PC1-neutral and fee+lag aware; exit when signal<0.5; require both venues quote the same contract.",
+    "params": {"n_factors": "1", "entry_z": "2.0", "exit_z": "0.5", "neutralization": "shared-PC1", "venues": "polymarket,kalshi"},
+    "data_sources": [
+      {"name":"xvenue_panel","granularity":"daily","fields":["market_id","date","poly_yes","kalshi_yes","outcome_won"],"min_independent_N":"40 paired contracts","on_hand": true},
+      {"name":"kalshi_candles","granularity":"intraday","fields":["ticker","ts","yes_bid","yes_ask"],"min_independent_N":"40","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Le-theta calibrated-factor residual basket",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Multi-factor cross-sectional regression residual basket (base template)",
+    "hypothesis": "Using an externally-calibrated theta (Le 2026 price->probability recalibration) to define fair value BEFORE the cross-sectional factor regression removes the favorite-longshot distortion from residuals, so the factor model fades genuine cross-sectional mispricing rather than a known global miscalibration.",
+    "signal": "p_cal_i = theta(p_i); regress logit(p_cal_i) on PVI+incumbency+region; residual e_i z-standardized.",
+    "rule": "Decile long-short on e_i, factor-orthogonal + dollar-neutral; rebalance daily; close T-3.",
+    "params": {"calibration": "le_theta", "factors": "PVI,incumbency,region", "selection": "decile", "neutralization": "regression-orthogonal"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"80","on_hand": true},
+      {"name":"le_theta_matrix","granularity":"static","fields":["theta_params"],"min_independent_N":"1 (global map)","on_hand": false},
+      {"name":"fundamentals","granularity":"static","fields":["market_id","PVI","incumbent","region"],"min_independent_N":"80","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Factor-vol-targeted residual reversion (risk-parity sizing)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Naive equal-weighting lets a few high-residual-vol races dominate PnL; sizing each residual position inversely to its trailing idiosyncratic vol (risk parity) should improve risk-adjusted reversion capture without changing the underlying signal.",
+    "signal": "Same 1-factor residual z; per-race trailing residual vol sigma_i.",
+    "rule": "Enter |z|>2 long/short; weight_i proportional to 1/sigma_i, scaled so portfolio idiosyncratic vol hits a fixed target; PC1-neutral; exit |z|<0.5.",
+    "params": {"n_factors": "1", "entry_z": "2.0", "sizing": "inverse-residual-vol", "vol_target": "fixed", "neutralization": "PC1-beta"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"60","on_hand": true},
+      {"name":"features_v2","granularity":"daily","fields":["market_id","date","consensus_spread"],"min_independent_N":"60","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Hierarchical (region->race) two-level factor residual basket",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A two-level structure (national factor, then within-region factor) better isolates true race-idiosyncratic residuals than a flat PCA, because regional co-movement is removed in a second stage; the doubly-residualized signal should be a cleaner reversion target.",
+    "signal": "Stage 1: remove national PC1 from logit-returns. Stage 2: within each region group, remove the region-mean of the stage-1 residual. Final residual r2_i, z-standardized.",
+    "rule": "Decile long-short on r2_i, neutral to both national PC1 and region means; rebalance daily; close T-5.",
+    "params": {"levels": "national,region", "selection": "decile", "neutralization": "PC1+region-mean", "refit_window_days": "30"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","region"],"min_independent_N":"100","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Hierarchical residual basket - chamber grouping variant",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "Hierarchical (region->race) two-level factor residual basket",
+    "hypothesis": "Senate, House, Governor, and Presidential markets co-move within chamber; grouping the second stage by chamber instead of region may isolate idiosyncratic residuals better when chamber dynamics dominate.",
+    "signal": "Stage 2 groups by chamber rather than region; final doubly-residualized z-score.",
+    "rule": "Decile long-short, neutral to PC1 + chamber means; else identical to template.",
+    "params": {"levels": "national,chamber", "selection": "decile", "neutralization": "PC1+chamber-mean"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won","chamber"],"min_independent_N":"100","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Factor-coverage-conditioned residual reversion (liquidity-gated)",
+    "class": "factor-model",
+    "template_or_variant": "variant",
+    "of_template": "PCA national-environment 1-factor residual reversion (base template)",
+    "hypothesis": "Residual mispricing is more likely to be real (vs stale-quote noise) in liquid races; gating the same residual signal on minimum trade activity should raise hit-rate and is a key robustness filter against backtest artifacts from thin daily prints.",
+    "signal": "Same 1-factor residual z; plus trailing trade-count/volume per race from on-chain fills.",
+    "rule": "Enter |z|>2 only if the race's trailing 7d Polymarket fill count exceeds a liquidity floor; PC1-neutral; exit |z|<0.5. Compare hit-rate vs ungated base as a microstructure-robustness check.",
+    "params": {"n_factors": "1", "entry_z": "2.0", "liquidity_gate": "min_7d_fills", "neutralization": "PC1-beta"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","yes_price","outcome_won"],"min_independent_N":"60","on_hand": true},
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["market_id","block_ts","price","size_usdc","side"],"min_independent_N":"40 liquid races","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

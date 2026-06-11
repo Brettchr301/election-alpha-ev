@@ -1,0 +1,533 @@
+[
+  {
+    "name": "Last-mile convergence carry (near-1 winners)",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Markets that are already at extreme prices (YES>=0.95) but not yet resolved leave a small but persistent premium uncaptured because settlement is days/weeks away and capital sits idle; buying the heavy favorite and holding to resolution harvests convergence-to-1 carry that retail under-monetizes due to low annualized-yield optics.",
+    "signal": "decision_price at T-k where decision_price>=0.95 AND no contrary drift_7d (drift_7d>=-0.01); carry = (1 - decision_price) realized iff yes_label==1, minus (decision_price) loss iff yes_label==0",
+    "rule": "ENTRY: at T-k buy YES when decision_price in [0.95,0.99]. SIZE: fractional-Kelly f=0.25 on edge=(p_model*1 - price), where p_model = empirical hit-rate of the band on the DISCOVERY split (frozen). EXIT: hold to resolution. Fee+lag adjusted: subtract taker fee_usd_taker model and 1-bar entry lag. Gate: only bands whose holdout base-rate >= price.",
+    "params": {"price_band": "[0.95,0.97],[0.97,0.99]", "lead_time_k": "T-30|T-7|T-1", "kelly_fraction": "0.25"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["canonical_market_uid", "as_of", "yes_price", "election_date"], "min_independent_N": "200 markets in band across cycles", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["canonical_market_uid", "yes_label"], "min_independent_N": "200", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "drift_7d", "horizon"], "min_independent_N": "200", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Last-mile carry with calibration gate",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "The favorite-band carry only has edge where the market is MIS-calibrated high relative to a frozen calibration curve; gating on calibrated residual removes the bands where price is already efficient and isolates whatever residual carry exists.",
+    "signal": "carry edge = holdout_calibrated_hitrate(band) - decision_price, traded only where edge > fee+slippage threshold",
+    "rule": "Same as template but ENTRY conditioned on calibration_theta-implied P(win|price) exceeding price by > 0.015. SIZE quarter-Kelly. EXIT to resolution.",
+    "params": {"price_band": "[0.92,0.99]", "edge_threshold": "0.015", "calibrator": "le_theta"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta", "price_grid"], "min_independent_N": "n/a", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "label", "horizon"], "min_independent_N": "200", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Symmetric longshot drain (near-0 losers)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "The mirror of favorite carry: heavy underdogs (YES<=0.05) that remain priced above true resolution probability due to longshot/lottery bias; selling YES (or buying NO) to resolution drains the favorite-longshot bias premium.",
+    "signal": "decision_price in [0.01,0.05]; expected P&L of NO = decision_price realized iff yes_label==0",
+    "rule": "ENTRY: buy NO when decision_price in [0.01,0.05] AND holdout base-rate(band) < decision_price (longshot overpriced). SIZE quarter-Kelly on NO edge. EXIT resolution. Subtract NO-side taker fees.",
+    "params": {"price_band": "[0.01,0.03],[0.03,0.05]", "lead_time_k": "T-7|T-1", "side": "NO"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of"], "min_independent_N": "150 longshot markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "150", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "On-chain last-day convergence carry (fill-level)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "Using actual Polymarket fills, executable last-mile carry can be measured net of REAL taker fees and REAL fill prices rather than mid; if the realized fill price for favorites in the final pre_resolution window is below the eventual $1 by more than fees, executable carry exists.",
+    "signal": "mean(fill price) for outcome_won==1 tokens in final 48h pre_resolution vs $1; net of fee_usd_taker",
+    "rule": "ENTRY: take BUY fills where price in [0.95,0.99] and pre_resolution==1 and (resolved_ts - block_ts) <= 48h. P&L per fill = (outcome_won - price)*shares - fee_usd_taker. AGGREGATE by race_key, one observation per race (avoid intra-race pseudo-replication).",
+    "params": {"window_hours": "24|48|72", "price_band": "[0.95,0.99]", "agg": "per-race_key"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "shares", "fee_usd_taker", "outcome_won", "pre_resolution", "resolved_ts"], "min_independent_N": "60 distinct race_keys with late fills", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "UMA dispute-window resolution-risk discount",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket markets resolved via UMA optimistic-oracle have a proposal->liveness->dispute window; during this window the token sits below $1 even after the real-world outcome is decided, pricing in dispute/relitigation risk. For unambiguous outcomes that discount is excessive and convergence to $1 is near-deterministic once liveness expires.",
+    "signal": "gap = 1 - price for the winning token during the interval [resolved_real_world_event, resolved_ts]; flag markets where pre_resolution==1 but the underlying real-world result is already known (proxy: price stably >0.97 for >24h)",
+    "rule": "ENTRY: buy YES of the de-facto-decided side when price in [0.95,0.995] AND time-to-onchain-resolution (resolved_ts) is within the optimistic-oracle liveness window (proxy <= 72h). EXIT at resolved_ts. P&L = (outcome_won - price)*shares - fee_usd_taker. One bet per race_key.",
+    "params": {"liveness_proxy_hours": "48|72|120", "min_price": "0.95", "stability_hours": "24"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker", "resolved_ts", "pre_resolution"], "min_independent_N": "50 race_keys spanning resolution window", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "UMA dispute-window discount by event ambiguity tier",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "UMA dispute-window resolution-risk discount",
+    "hypothesis": "Dispute risk is real for ambiguous resolution-source questions but near-zero for clean elections; segmenting by question-text ambiguity isolates the safe-convergence subset where the discount is pure mispricing.",
+    "signal": "ambiguity_score from question text keywords (e.g. 'official', 'AP calls', 'by date X' -> low ambiguity; 'will X happen', subjective verbs -> high); trade only low-ambiguity tier",
+    "rule": "Tag each market with rule-based ambiguity_score; ENTRY identical to template but ONLY low-ambiguity tier; HIGH-ambiguity tier traded as a falsification control (should NOT have edge).",
+    "params": {"ambiguity_tiers": "low|mid|high", "min_price": "0.95"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["question", "race_key", "price", "outcome_won", "fee_usd_taker", "resolved_ts"], "min_independent_N": "40 low-ambiguity race_keys", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Proposal-bond front-run (UMA proposed value visible)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "UMA dispute-window resolution-risk discount",
+    "hypothesis": "Once a UMA proposer posts the proposed resolution value on-chain (before liveness expiry), the outcome is public information but the AMM/order-book has not fully repriced to $1; buying in the lag between proposal and on-chain finalization captures the repricing.",
+    "signal": "delta between price at first post-proposal block and $1; requires UMA proposal event timestamps (not in current oc_primary fields)",
+    "rule": "ENTRY at first fill after proposal_ts on the proposed-winning token if price<0.98. EXIT at resolved_ts. P&L net of fees. One bet per race.",
+    "params": {"max_entry_price": "0.98", "min_proposal_to_resolve_gap_hours": "12"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker", "resolved_ts"], "min_independent_N": "40", "on_hand": true},
+      {"name": "uma_oracle_events", "granularity": "trade", "fields": ["question_id", "proposal_ts", "proposed_price", "liveness_end_ts", "disputed"], "min_independent_N": "40 proposals", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Election-night vote-count nowcast convergence",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "On election night, as precincts report, the true winner becomes statistically near-certain well before markets fully converge; a leakage-free nowcast built only from already-reported vote share (not the final outcome) leads the market price and the market mean-reverts toward the nowcast.",
+    "signal": "nowcast P(win) from reported-share dynamics (e.g. proportion reported * lean-adjusted remaining) minus contemporaneous market price; trade gap",
+    "rule": "ENTRY during election-night window: buy side where nowcast - price > threshold. SIZE Kelly on (nowcast - price). EXIT at resolution or when |gap|<0.02. STRICT no-lookahead: nowcast uses only vote data available at block_ts. Requires sub-daily price + vote-feed.",
+    "params": {"gap_threshold": "0.05|0.08", "nowcast_model": "lean_adjusted_remaining", "window": "election_night"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "30 races with night fills", "on_hand": true},
+      {"name": "vote_count_feed", "granularity": "intraday", "fields": ["race_id", "ts", "pct_reported", "candidate_share"], "min_independent_N": "30 races", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Election-night nowcast convergence (price-only momentum proxy)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Election-night vote-count nowcast convergence",
+    "hypothesis": "Without a vote feed, election-night convergence can be proxied: during the night window, the cumulative directional fill flow itself is a noisy nowcast; following the established intra-night trend toward an extreme captures the same convergence without external data.",
+    "signal": "sign and magnitude of cumulative net BUY/SELL flow on the night; price trend over last N fills",
+    "rule": "ENTRY: on night of election_date, if price has crossed 0.70 with monotone trend and net taker flow agrees, buy YES, hold to resolution. Falsifiable vs random-entry night placebo. One bet per race.",
+    "params": {"trend_cross": "0.70|0.80", "flow_confirm": "net_buy>0", "window": "election_night"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "side", "size_usdc", "outcome_won", "fee_usd_taker"], "min_independent_N": "30 night-active races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Early-call resolution-source latency arbitrage",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a designated resolution source (e.g. AP) calls a race, there is a latency before the prediction market fully prices the call; entering immediately post-call on the called side captures the convergence within the latency window.",
+    "signal": "indicator that the resolution source has called the race at ts_call; price gap (1 - price) on called side immediately after",
+    "rule": "ENTRY: first fill after ts_call on called side if price<0.97. EXIT resolution. P&L net of fees, with explicit execution-lag (cannot trade at ts_call exactly; use first available fill price >= ts_call+lag). One bet per race.",
+    "params": {"max_entry_price": "0.97", "exec_lag_min": "1|5|15", "source": "AP|Decision_Desk"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "25 races with call timestamps", "on_hand": true},
+      {"name": "race_call_timestamps", "granularity": "intraday", "fields": ["race_id", "ts_call", "called_winner", "source"], "min_independent_N": "25", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Cross-venue resolution-latency lead-lag (call propagation)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Early-call resolution-source latency arbitrage",
+    "hypothesis": "Different venues react to a race call at different speeds; the faster venue (often the deeper one) repricing to ~1 leads the slower venue, which can be followed before it converges. Event-gated (only around calls), distinct from proven-null static arb.",
+    "signal": "leader-venue price jump to >0.95 within a short window; laggard-venue still <0.90 on the same race_key",
+    "rule": "ENTRY: when leader venue crosses 0.95 on race_key, buy laggard same side if laggard<0.90. EXIT on laggard catch-up or resolution. Fee+cap aware, event-windowed only. One bet per (race_key, call event).",
+    "params": {"leader_cross": "0.95", "laggard_gap": "0.05", "window_min": "30|120"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "intraday", "fields": ["race_key", "venue", "ts", "price"], "min_independent_N": "25 paired races near calls", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "25", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Debate event-study fade (overreaction reversion)",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Around scheduled debates, prices overreact to instant-reaction sentiment and then partially revert over the following days; fading the immediate post-debate move captures the overreaction correction.",
+    "signal": "abnormal price move in [t0, t0+1d] around debate date vs pre-debate baseline drift; fade signal = -sign(abnormal move)",
+    "rule": "ENTRY at t0+1d: take position OPPOSITE the immediate post-debate move if |move|>threshold. EXIT at t0+H days. SIZE proportional to |move|. Falsification: random non-debate dates should show no reversion.",
+    "params": {"move_threshold": "0.03|0.05", "hold_days_H": "3|7", "event_window": "debate_dates"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["canonical_market_uid", "as_of", "yes_price"], "min_independent_N": "40 race-debate events", "on_hand": true},
+      {"name": "debate_calendar", "granularity": "static", "fields": ["race_id", "debate_date"], "min_independent_N": "40", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Debate event-study FOLLOW (underreaction drift)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Debate event-study fade (overreaction reversion)",
+    "hypothesis": "Opposite microstructure hypothesis: post-debate information diffuses slowly and prices UNDERreact, so following (not fading) the initial move captures continuation drift. Pairs with the fade variant as a directional A/B to pin which regime holds.",
+    "signal": "sign(abnormal post-debate move); follow signal = +sign(move)",
+    "rule": "ENTRY at t0+1d in the SAME direction as the immediate post-debate move if |move|>threshold. EXIT at t0+H days. Direct A/B comparison vs fade template on identical event set.",
+    "params": {"move_threshold": "0.03", "hold_days_H": "3|7", "direction": "follow"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["as_of", "yes_price"], "min_independent_N": "40", "on_hand": true},
+      {"name": "debate_calendar", "granularity": "static", "fields": ["race_id", "debate_date"], "min_independent_N": "40", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Indictment/legal-shock event-study fade",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Debate event-study fade (overreaction reversion)",
+    "hypothesis": "Discrete legal shocks (indictment, court ruling, conviction) trigger sharp sentiment-driven price moves that historically revert as the electorate's reaction proves muted; fade the spike.",
+    "signal": "abnormal move on legal-event date; fade = -sign(move)",
+    "rule": "ENTRY at event+1d opposite the move if |move|>0.04; EXIT at event+H days. Segment by event severity tier. Random-date placebo control.",
+    "params": {"move_threshold": "0.04", "hold_days_H": "5|10", "event_type": "indictment|ruling|conviction"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["as_of", "yes_price"], "min_independent_N": "25 legal events", "on_hand": true},
+      {"name": "legal_event_calendar", "granularity": "static", "fields": ["candidate_id", "event_date", "event_type"], "min_independent_N": "25", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Candidate-dropout cascade follow (primary field collapse)",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a candidate drops out of a primary, their support reallocates to ideologically adjacent survivors over days, not instantly; following the initial post-dropout move on the beneficiary captures continuation as endorsements and polling catch up.",
+    "signal": "post-dropout abnormal move on each surviving candidate; follow the largest positive mover (presumed beneficiary)",
+    "rule": "ENTRY at dropout+1d on the top-beneficiary survivor (largest 1d abnormal up-move) if move>threshold; EXIT at dropout+H days or nomination resolution. Constrain to PRIMARY markets. One bet per dropout event.",
+    "params": {"move_threshold": "0.03", "hold_days_H": "7|14", "market_type": "PRIMARY"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["canonical_market_uid", "as_of", "yes_price", "office"], "min_independent_N": "30 dropout events", "on_hand": true},
+      {"name": "dropout_calendar", "granularity": "static", "fields": ["race_id", "candidate_id", "dropout_date"], "min_independent_N": "30", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Primary dropout reallocation conservation trade",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Candidate-dropout cascade follow (primary field collapse)",
+    "hypothesis": "In a multi-candidate primary, prices must sum to ~1; when a candidate's price collapses on a dropout, the sum-of-survivors transiently fails to absorb the freed mass, leaving the basket of survivors underpriced for a short window.",
+    "signal": "1 - sum(survivor prices) immediately post-dropout (mass not yet reallocated)",
+    "rule": "ENTRY: buy equal-notional basket of all survivors when sum(survivors) < 1 - epsilon within 48h of dropout. EXIT when sum reverts to >= 1-tolerance. Requires simultaneous multi-candidate primary prices. One bet per dropout event.",
+    "params": {"sum_gap_epsilon": "0.03|0.05", "window_hours": "48", "exit_tolerance": "0.01"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_id", "candidate_id", "as_of", "yes_price"], "min_independent_N": "20 multi-candidate primaries with dropouts", "on_hand": true},
+      {"name": "dropout_calendar", "granularity": "static", "fields": ["race_id", "candidate_id", "dropout_date"], "min_independent_N": "20", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Ambiguous-resolution clause mispricing fade",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Markets whose resolution depends on an ambiguous clause (e.g. 'by a specific date', 'official source X', subjective threshold) are systematically mispriced because traders disagree on the resolution criterion; the dispersion creates exploitable bias once the criterion's base-rate behavior is known.",
+    "signal": "ambiguity_flag from question-text parsing; price deviation from the empirical resolution base-rate for that clause type",
+    "rule": "ENTRY: in ambiguous-clause markets, take the side favored by the clause's historical resolution base-rate when price deviates > threshold from it. EXIT at resolution. Segment by clause type. Honest caveat: small-N per clause type.",
+    "params": {"ambiguity_clause": "by_date|official_source|threshold|subjective", "deviation_threshold": "0.05"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["canonical_market_uid", "question", "yes_price", "as_of"], "min_independent_N": "40 ambiguous markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "40", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "By-date deadline-clause underpricing of YES decay",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Ambiguous-resolution clause mispricing fade",
+    "hypothesis": "Will-X-happen-BY-date markets have a built-in time decay: as the deadline approaches with X not yet occurring, P(YES) must fall, but markets are sticky and underprice the decay; systematically selling YES as the deadline nears with no triggering event harvests the decay.",
+    "signal": "time-to-deadline shrinking with no qualifying event observed; modeled hazard-implied P(YES) vs market price",
+    "rule": "ENTRY: sell YES (buy NO) in by-date markets when (deadline - now) < D days AND no triggering event has occurred AND price > hazard-implied P(YES) + threshold. EXIT resolution. One bet per market.",
+    "params": {"days_to_deadline_D": "7|14|30", "edge_threshold": "0.04", "side": "NO"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["question", "election_date", "yes_price", "as_of"], "min_independent_N": "30 by-date markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "30", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Resolution-date clustering calendar carry",
+    "class": "calendar",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Markets that share a known resolution date (election day) exhibit a common convergence schedule; positioning the favorite book in the final days before the clustered resolution date earns a calendar-timed convergence premium not captured earlier when uncertainty is higher.",
+    "signal": "days-to-election_date; favorite price trajectory in final window; aggregate convergence slope",
+    "rule": "ENTRY: at T-d before election_date, hold favorites (price>0.85) in a dollar-neutral-by-cycle book; EXIT at resolution. Compare per-cycle Sharpe of the final-window carry vs earlier-window carry. Cluster-robust by cycle.",
+    "params": {"entry_T_minus_d": "3|7|14", "favorite_floor": "0.85"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["election_date", "as_of", "yes_price"], "min_independent_N": "150 markets across >=4 cycles", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "150", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Post-resolution stale-quote drain (zombie markets)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "UMA dispute-window resolution-risk discount",
+    "hypothesis": "After the real-world event is decided but before on-chain resolution finalizes, thin order books leave stale quotes on the losing token above $0; buying NO (selling the losing YES) into those stale bids captures near-deterministic drain to zero.",
+    "signal": "losing-token price > 0.02 within the pre_resolution window after de-facto decision (price-stability proxy)",
+    "rule": "ENTRY: when winning token has been stable >0.97 for >24h, sell the losing token / buy NO at any price>0.02. EXIT resolved_ts. P&L = (0 - entry_loser_price)*shares short-equivalent minus fees, i.e. (price)*shares captured iff loser resolves 0. One bet per race_key.",
+    "params": {"min_loser_price": "0.02", "winner_stability_hours": "24", "window": "pre_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome", "outcome_won", "fee_usd_taker", "resolved_ts", "pre_resolution"], "min_independent_N": "40 race_keys", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Recount/runoff trigger event-study (margin-band gating)",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Races landing in a recount/runoff-trigger margin band have heavy resolution uncertainty that markets price as a coin-flip, but historical base-rates of recount-flips and runoff outcomes are skewed (leader usually holds); fading the market's excess uncertainty toward the historical hold-rate has edge.",
+    "signal": "indicator the race is in recount/runoff band (final-margin proxy: price stuck in [0.40,0.60] near/after election_date); historical leader-hold base-rate",
+    "rule": "ENTRY: in band markets at/after election_date, buy the leader if price < historical leader-hold base-rate - threshold. EXIT final certification/resolution. Segment recount vs runoff. Small-N honest caveat. One bet per race.",
+    "params": {"price_band": "[0.40,0.60]", "leader_hold_baserate": "frozen_discovery", "threshold": "0.05"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["canonical_market_uid", "election_date", "as_of", "yes_price"], "min_independent_N": "20 close races", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "20", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Resolution-source disagreement spread (multi-call markets)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Early-call resolution-source latency arbitrage",
+    "hypothesis": "When two decision desks call a race at different times, the period between the first and second call carries elevated price uncertainty that resolves toward the eventual consensus; positioning on the first-called side during the inter-call gap captures convergence to the consensus call.",
+    "signal": "first_call_ts present, consensus not yet reached; price on first-called side still < 0.95",
+    "rule": "ENTRY: at first credible call, buy called side if price<0.95; EXIT at consensus/resolution. Falsify with cases where first call was later reversed (should hurt). One bet per race.",
+    "params": {"max_entry_price": "0.95", "min_call_sources": "2"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "20 multi-call races", "on_hand": true},
+      {"name": "race_call_timestamps", "granularity": "intraday", "fields": ["race_id", "ts_call", "source", "called_winner"], "min_independent_N": "20", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Pre-resolution order-flow imbalance toward winner",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Election-night vote-count nowcast convergence",
+    "hypothesis": "In the final pre-resolution window, informed traders (who may have early call/vote info) push net taker flow toward the eventual winner before price fully converges; signed order-flow imbalance leads price to $1.",
+    "signal": "net signed taker size (BUY-SELL size_usdc) per token in rolling window during pre_resolution; positive imbalance on a token predicts outcome_won",
+    "rule": "ENTRY: when rolling net-buy imbalance on a token exceeds threshold in the pre_resolution window and price<0.92, buy that token; EXIT resolution. Aggregate to one bet per race_key. Net of fees.",
+    "params": {"imbalance_window": "1h|6h", "imbalance_threshold_usdc": "frozen_quantile", "max_entry_price": "0.92"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "side", "size_usdc", "outcome_won", "fee_usd_taker", "pre_resolution"], "min_independent_N": "40 race_keys", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Convexity harvest near resolution (gamma-like P&L)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "Binary-outcome P&L is convex in price near 0/1; holding a portfolio of favorites that mostly resolve right while sizing to cap losers produces positive skew the market underprices, distinct from raw band carry by exploiting the asymmetric payoff shape.",
+    "signal": "expected convex payoff E[(label-price)] weighted by frozen calibration; skew-aware sizing",
+    "rule": "ENTRY: buy favorites in [0.85,0.97] with position size scaled DOWN as price->1 to keep per-bet loss bounded; harvest the convex average over many resolutions. EXIT resolution. Cluster-robust per cycle; compare to flat-size band carry.",
+    "params": {"price_band": "[0.85,0.97]", "size_rule": "inverse_loss_cap", "lead_time": "T-7"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "label", "horizon"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "300", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Election-night intraday mean-reversion of overshoot",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "Election-night vote-count nowcast convergence",
+    "hypothesis": "On election night, early-reporting precinct skew (e.g. urban-first or mail-first) causes prices to overshoot toward one side, then revert as the count balances ('red mirage'/'blue shift'); fading the early overshoot before the eventual reversion has edge if the reporting-order bias is known.",
+    "signal": "early-night abnormal swing magnitude relative to pre-close baseline; fade overshoot when swing exceeds historical reporting-order bias",
+    "rule": "ENTRY: during first hours after close, if a token swings > overshoot_threshold consistent with known early-skew direction, take the opposite side; EXIT after count-balance window or on reversion. STRICT: signal uses only time + reporting-order prior, never the outcome. One bet per race.",
+    "params": {"overshoot_threshold": "0.10|0.15", "skew_prior": "reporting_order", "revert_window_hours": "3|6"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "25 night-active races", "on_hand": true},
+      {"name": "vote_count_feed", "granularity": "intraday", "fields": ["race_id", "ts", "pct_reported", "region_type"], "min_independent_N": "25", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Endorsement-cascade follow (primary momentum event)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Candidate-dropout cascade follow (primary field collapse)",
+    "hypothesis": "A major endorsement triggers a multi-day price drift as down-ballot endorsements and donor flows follow; following the initial endorsement move captures continuation.",
+    "signal": "abnormal up-move on endorsement date for the endorsed candidate",
+    "rule": "ENTRY at endorsement+1d on endorsed candidate if move>threshold; EXIT at +H days. PRIMARY markets only. Random-date placebo. One bet per endorsement event.",
+    "params": {"move_threshold": "0.03", "hold_days_H": "5|10", "market_type": "PRIMARY"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["candidate_id", "as_of", "yes_price", "office"], "min_independent_N": "25 endorsement events", "on_hand": true},
+      {"name": "endorsement_calendar", "granularity": "static", "fields": ["candidate_id", "endorsement_date", "endorser_weight"], "min_independent_N": "25", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Settlement-mechanic transfer: Kalshi-call vs Polymarket-UMA lag",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Cross-venue resolution-latency lead-lag (call propagation)",
+    "hypothesis": "Kalshi (centralized, fast manual settlement) and Polymarket (UMA optimistic-oracle, slower finalization) resolve the same real-world event on different timetables; the venue that finalizes first reprices to $1 and leads the slower-settling venue, exploitable in the inter-settlement gap.",
+    "signal": "settlement timing difference per race_key; leader-venue at $1 while laggard-venue token <0.95",
+    "rule": "ENTRY: when faster-settling venue resolves a race, buy the laggard venue's winning token if <0.95; EXIT laggard resolution. Requires matched Kalshi candles + Polymarket fills. Fee/cap aware. One bet per race.",
+    "params": {"laggard_max_price": "0.95", "min_settlement_gap_hours": "6"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "ts", "price", "settled_ts"], "min_independent_N": "20 matched races", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker", "resolved_ts"], "min_independent_N": "20", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Pre-resolution whale-fill follow (smart-money at the wire)",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "Pre-resolution order-flow imbalance toward winner",
+    "hypothesis": "Large single fills (whales) in the final pre-resolution window are disproportionately informed about the call; following the side of outsized fills predicts outcome_won better than chance before convergence completes.",
+    "signal": "fills with size_usdc above a frozen high quantile in pre_resolution window; follow the side (BUY token => bet that token wins)",
+    "rule": "ENTRY: on a whale BUY (size_usdc > Q95 frozen) in pre_resolution with price<0.90, buy same token; EXIT resolution. One observation per race_key (first qualifying whale). Net of fees; placebo on random small fills.",
+    "params": {"whale_quantile": "Q90|Q95|Q99", "max_entry_price": "0.90", "window": "pre_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "side", "size_usdc", "outcome_won", "fee_usd_taker", "pre_resolution"], "min_independent_N": "35 race_keys with whale fills", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Resolution-window volatility crush short",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Resolution-date clustering calendar carry",
+    "hypothesis": "Realized price volatility collapses as a market approaches its resolution date for already-decided favorites; positioning to harvest the vol crush (selling optionality via a favorite+underdog asymmetric book) earns the certainty premium.",
+    "signal": "vol_30d declining into resolution; favorite price>0.85 with shrinking dispersion",
+    "rule": "ENTRY: T-d before resolution, hold favorites where vol_30d has dropped below a frozen low threshold and price>0.85; size by inverse vol. EXIT resolution. Compare Sharpe vs high-vol cohort. Cluster-robust.",
+    "params": {"vol_threshold": "frozen_low_quantile", "favorite_floor": "0.85", "entry_T_minus_d": "5|10"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "vol_30d", "label", "horizon"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "200", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Drift-confirmed last-mile carry (momentum-gated)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "Favorite carry is safest when recent drift CONFIRMS the favorite (drift_7d>0 toward 1); gating on positive confirming drift filters out favorites that are weakening (latent reversal risk), improving the carry's hit-rate.",
+    "signal": "decision_price>=0.90 AND drift_7d>0 AND drift_30d>=0 (monotone-toward-1 confirmation)",
+    "rule": "ENTRY: buy YES when price in [0.90,0.98] and both drifts non-negative; EXIT resolution. SIZE quarter-Kelly. Compare hit-rate vs ungated template. Cluster-robust by cycle.",
+    "params": {"price_band": "[0.90,0.98]", "drift_gate": "drift_7d>0 & drift_30d>=0", "lead_time": "T-7"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "drift_7d", "drift_30d", "label", "horizon"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Consensus-spread resolution gate carry",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "When cross-platform consensus_spread is tight (venues agree the favorite wins), the last-mile carry is near-deterministic; when spread is wide (venues disagree), apparent carry hides resolution risk. Gating on tight consensus isolates the safe carry.",
+    "signal": "decision_price>=0.90 AND consensus_spread <= tight_threshold",
+    "rule": "ENTRY: buy YES favorites with tight consensus_spread; EXIT resolution. Trade wide-spread cohort as falsification control (should underperform). Quarter-Kelly. Cluster-robust.",
+    "params": {"price_band": "[0.90,0.98]", "consensus_spread_max": "0.02|0.03", "lead_time": "T-7"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["decision_price", "consensus_spread", "label", "horizon"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Down-ballot resolution-lag carry (slow-call races)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "Down-ballot/House races are called and settled later than topline races; their favorites carry a wider, longer-lived convergence premium because attention and liquidity are thin, so the same last-mile carry pays more in this segment.",
+    "signal": "decision_price>=0.90 in HOUSE/down-ballot offices; carry magnitude vs topline cohort",
+    "rule": "ENTRY: buy down-ballot favorites at T-7; EXIT resolution. Compare carry to PRESIDENT/SENATE cohort. Segment by office. One bet per race; cluster-robust by cycle.",
+    "params": {"office_filter": "HOUSE|down_ballot", "price_band": "[0.90,0.98]", "lead_time": "T-7"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["office", "as_of", "yes_price", "election_date"], "min_independent_N": "60 down-ballot markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "60", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Primary winner-take-all convergence carry",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Last-mile convergence carry (near-1 winners)",
+    "hypothesis": "Primaries (largest provable cohort, N=540 at T-7) often have a dominant front-runner whose YES sits below 1 due to field-fragmentation noise; the front-runner's last-mile carry to the nomination is a large, clean test cohort.",
+    "signal": "decision_price>=0.90 in PRIMARY markets; carry to nomination resolution",
+    "rule": "ENTRY: buy PRIMARY front-runners at T-7 when price in [0.90,0.98]; EXIT nomination resolution. Large-N cohort gives power. Cluster-robust by cycle; one bet per primary.",
+    "params": {"market_type": "PRIMARY", "price_band": "[0.90,0.98]", "lead_time": "T-7"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["office", "as_of", "yes_price", "election_date"], "min_independent_N": "300 primary markets", "on_hand": true},
+      {"name": "market_outcomes", "granularity": "outcome-only", "fields": ["yes_label"], "min_independent_N": "300", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Inter-call reversal-risk fade (called-then-uncalled)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Early-call resolution-source latency arbitrage",
+    "hypothesis": "Occasionally a premature call is retracted; markets that spiked to near-1 on a call then sit elevated despite the retraction overprice the original side. Fading retracted calls (selling the spiked side) captures the correction, while the base early-call-follow strategy loses on exactly these cases - so this isolates the tail.",
+    "signal": "price spiked >0.95 then retraction event observed while price still >0.85",
+    "rule": "ENTRY: on a documented call retraction, sell the previously-spiked side if still>0.85; EXIT resolution. Strictly event-gated on retractions. Honest small-N. One bet per retraction.",
+    "params": {"spike_level": "0.95", "post_retraction_floor": "0.85"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "10 retraction events", "on_hand": true},
+      {"name": "race_call_timestamps", "granularity": "intraday", "fields": ["race_id", "ts_call", "retracted", "retraction_ts"], "min_independent_N": "10", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Settlement-fee-aware net carry threshold finder",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "On-chain last-day convergence carry (fill-level)",
+    "hypothesis": "The true question for last-mile carry is whether convergence premium EXCEEDS executable taker fees; sweeping the entry price band against realized fee_usd_taker on actual fills finds the price band (if any) where net carry is positive after costs.",
+    "signal": "for each price-band bin: mean[(outcome_won - price)*shares - fee_usd_taker] across distinct race_keys",
+    "rule": "ENTRY: parameter sweep over price bands [0.90..0.99] on real fills; report net-of-fee carry per band with cluster-robust SE by race_key. Select bands on DISCOVERY split, confirm on holdout. No band cherry-picking post-holdout.",
+    "params": {"price_band_grid": "0.90:0.99 step 0.01", "split": "discovery_then_holdout", "agg": "per-race_key"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "price", "shares", "fee_usd_taker", "outcome_won", "pre_resolution"], "min_independent_N": "60 race_keys", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-day ballot-curing drift (mail-vote states)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Election-night intraday mean-reversion of overshoot",
+    "hypothesis": "In heavy mail-vote states, post-election-day ballot curing/late counting predictably shifts margins toward the mail-leaning party over several days ('blue shift'); a directional drift trade following the known curing direction beats the market's stickiness.",
+    "signal": "days since election_date in known-mail-shift states; market price still favoring election-night leader against the curing direction",
+    "rule": "ENTRY: D days post-election in flagged mail-shift states, take the curing-direction side if price still favors the night-leader by > threshold; EXIT certification. Direction from frozen state-prior, never the outcome. One bet per race.",
+    "params": {"days_post_election": "1|3|5", "state_shift_prior": "mail_lean_table", "edge_threshold": "0.05"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["state", "election_date", "as_of", "yes_price"], "min_independent_N": "20 mail-state races", "on_hand": true},
+      {"name": "vote_count_feed", "granularity": "intraday", "fields": ["race_id", "ts", "pct_reported"], "min_independent_N": "20", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

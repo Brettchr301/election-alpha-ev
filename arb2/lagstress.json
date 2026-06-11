@@ -1,0 +1,493 @@
+{
+  "lags_min": [
+    0,
+    1,
+    2,
+    5
+  ],
+  "haircut_model": {
+    "description": "When NO real quote exists in the [as_of, as_of+LAG] window (the dominant case at minute scale -- see granularity_audit), the fill is moved from the observed price TOWARD the contemporaneous fair value (cross-leg mid for xvenue/conditional; renormalized partition share for sum-to-one) by HAIRCUT_BY_LAG, in the direction that erodes the arb. Leakage-free: never uses the resolved outcome.",
+    "haircut_by_lag": {
+      "0": 0.0,
+      "1": 0.2,
+      "2": 0.3,
+      "5": 0.5
+    },
+    "fair_value_target": {
+      "xvenue": "(p_a+p_b)/2",
+      "conditional": "(p_pres+p_nom)/2",
+      "sumtoone": "p_leg / sum_legs (renormalized partition)"
+    }
+  },
+  "granularity_audit": {
+    "nat_polymarket": {
+      "n_gaps": 54688,
+      "le_60s": 0.0,
+      "le_120s": 0.0,
+      "le_300s": 3.657109420713868e-05,
+      "le_1h": 0.0010422761849034523,
+      "le_24h": 0.39672322995904036
+    },
+    "arbdb:polymarket": {
+      "n_gaps": 25684,
+      "le_60s": 0.5690313035352749,
+      "le_120s": 0.7452499610652547,
+      "le_300s": 0.768571873539947,
+      "le_1h": 0.8274022737891294,
+      "le_24h": 0.9598972122722318
+    },
+    "arbdb:polymarket_gh": {
+      "n_gaps": 15108,
+      "le_60s": 0.2317315329626688,
+      "le_120s": 0.32055864442679377,
+      "le_300s": 0.39780248874768337,
+      "le_1h": 0.5722133968758274,
+      "le_24h": 0.8764230871061689
+    },
+    "other:manifold": {
+      "n_gaps": 121761,
+      "le_60s": 0.30024392046714465,
+      "le_120s": 0.33932868488268003,
+      "le_300s": 0.401688553806227,
+      "le_1h": 0.7025812862903557,
+      "le_24h": 0.9720107423559268
+    },
+    "other:predictit": {
+      "n_gaps": 92012,
+      "le_60s": 0.0,
+      "le_120s": 0.0,
+      "le_300s": 0.0,
+      "le_1h": 0.0,
+      "le_24h": 0.02020388644959353
+    }
+  },
+  "granularity_finding": "nat_polymarket parquet + predictit are DAILY-granularity (0.00% of consecutive quote gaps <=5min), so for those legs NO real next quote exists at minute lags -> haircut governs. nat_arbdb_github polymarket IS intraday (57% gaps <=60s, 77% <=5min), so its legs get REAL lagged re-quotes. The xvenue poly leg is normalized from the daily nat_other/arbdb mix; the predictit leg is always daily -> minute lag is haircut-driven.",
+  "simultaneity_audit": {
+    "<= 1min": {
+      "n_pairs": 2,
+      "n_gross_pos": 2
+    },
+    "<= 2min": {
+      "n_pairs": 4,
+      "n_gross_pos": 4
+    },
+    "<= 5min": {
+      "n_pairs": 11,
+      "n_gross_pos": 11
+    },
+    "<= 15min": {
+      "n_pairs": 33,
+      "n_gross_pos": 33
+    },
+    "<= 60min": {
+      "n_pairs": 134,
+      "n_gross_pos": 134
+    },
+    "<= 240min": {
+      "n_pairs": 557,
+      "n_gross_pos": 557
+    },
+    "total_candidates": 8445
+  },
+  "cross_venue": {
+    "n_candidates": 8445,
+    "lag_summary_all_windows": {
+      "lag0": {
+        "n_candidates": 8445,
+        "n_net_positive": 1747,
+        "max_net": 0.8553560000000001,
+        "median_net": -0.031500000000000056,
+        "sum_net_positive_edge": 291.56125999999995,
+        "mean_surviving_edge": 0.1668925357756153
+      },
+      "lag1": {
+        "n_candidates": 8445,
+        "n_net_positive": 1425,
+        "max_net": 0.6668125,
+        "median_net": -0.0410650000000002,
+        "sum_net_positive_edge": 208.96760385,
+        "mean_surviving_edge": 0.14664393252631577
+      },
+      "lag2": {
+        "n_candidates": 8445,
+        "n_net_positive": 1275,
+        "max_net": 0.66340275,
+        "median_net": -0.041152650000000124,
+        "sum_net_positive_edge": 171.944734425,
+        "mean_surviving_edge": 0.13485861523529413
+      },
+      "lag5": {
+        "n_candidates": 8445,
+        "n_net_positive": 1010,
+        "max_net": 0.6565832500000001,
+        "median_net": -0.049849999999999964,
+        "sum_net_positive_edge": 106.67117837499998,
+        "mean_surviving_edge": 0.10561502809405938
+      }
+    },
+    "lag_summary_tight_15min": {
+      "lag0": {
+        "n_candidates": 33,
+        "n_net_positive": 1,
+        "max_net": 0.25117200000000006,
+        "median_net": -0.031500000000000056,
+        "sum_net_positive_edge": 0.25117200000000006,
+        "mean_surviving_edge": 0.25117200000000006
+      },
+      "lag1": {
+        "n_candidates": 33,
+        "n_net_positive": 1,
+        "max_net": 0.1836633,
+        "median_net": -0.037825000000000136,
+        "sum_net_positive_edge": 0.1836633,
+        "mean_surviving_edge": 0.1836633
+      },
+      "lag2": {
+        "n_candidates": 33,
+        "n_net_positive": 0,
+        "max_net": -0.04098749999999993,
+        "median_net": -0.04098749999999993,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      },
+      "lag5": {
+        "n_candidates": 33,
+        "n_net_positive": 0,
+        "max_net": -0.04731249999999998,
+        "median_net": -0.04731249999999998,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      }
+    },
+    "by_venue_pair": {
+      "polymarket+predictit": {
+        "lag0_netpos": 1747,
+        "lag1_netpos": 1425,
+        "lag2_netpos": 1275,
+        "lag5_netpos": 1010
+      }
+    }
+  },
+  "sum_to_one": {
+    "n_partition_groups_scanned": 191,
+    "n_dislocated_full_cov_candidates": 2905,
+    "lag_summary": {
+      "lag0": {
+        "n_candidates": 2905,
+        "n_net_positive": 163,
+        "max_net": 0.63,
+        "median_net": -0.024999999999999994,
+        "sum_net_positive_edge": 9.470002999999998,
+        "mean_surviving_edge": 0.05809817791411042
+      },
+      "lag1": {
+        "n_candidates": 2905,
+        "n_net_positive": 113,
+        "max_net": 0.5,
+        "median_net": -0.025999999999999995,
+        "sum_net_positive_edge": 6.6356008,
+        "mean_surviving_edge": 0.058722130973451324
+      },
+      "lag2": {
+        "n_candidates": 2905,
+        "n_net_positive": 97,
+        "max_net": 0.43499999999999994,
+        "median_net": -0.02649999999999994,
+        "sum_net_positive_edge": 5.354600699999999,
+        "mean_surviving_edge": 0.05520206907216494
+      },
+      "lag5": {
+        "n_candidates": 2905,
+        "n_net_positive": 67,
+        "max_net": 0.30499999999999994,
+        "median_net": -0.027500000000000052,
+        "sum_net_positive_edge": 3.0915009999999987,
+        "mean_surviving_edge": 0.04614180597014923
+      }
+    }
+  },
+  "conditional": {
+    "n_violation_candidates": 39,
+    "lag_summary": {
+      "lag0": {
+        "n_candidates": 39,
+        "n_net_positive": 0,
+        "max_net": -0.024,
+        "median_net": -0.037,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      },
+      "lag1": {
+        "n_candidates": 39,
+        "n_net_positive": 0,
+        "max_net": -0.027199999999999995,
+        "median_net": -0.0376,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      },
+      "lag2": {
+        "n_candidates": 39,
+        "n_net_positive": 0,
+        "max_net": -0.0288,
+        "median_net": -0.0379,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      },
+      "lag5": {
+        "n_candidates": 39,
+        "n_net_positive": 0,
+        "max_net": -0.031999999999999994,
+        "median_net": -0.0385,
+        "sum_net_positive_edge": 0.0,
+        "mean_surviving_edge": null
+      }
+    }
+  },
+  "top_surviving_lag1": [
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race39",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 39726.9667,
+      "gross_lag1": 0.6907,
+      "net_lag1": 0.6668,
+      "mode_lag1": "real/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 27997.8833,
+      "gross_lag1": 0.6962,
+      "net_lag1": 0.6665,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 33675.7167,
+      "gross_lag1": 0.692,
+      "net_lag1": 0.6622,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 27689.4,
+      "gross_lag1": 0.6878,
+      "net_lag1": 0.6581,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 23027.35,
+      "gross_lag1": 0.6658,
+      "net_lag1": 0.6359,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 6935.25,
+      "gross_lag1": 0.6497,
+      "net_lag1": 0.6198,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race43",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 30861.45,
+      "gross_lag1": 0.6534,
+      "net_lag1": 0.6196,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race43",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 28497.85,
+      "gross_lag1": 0.6416,
+      "net_lag1": 0.6078,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race39",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 6938.05,
+      "gross_lag1": 0.6302,
+      "net_lag1": 0.5957,
+      "mode_lag1": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race43",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 23929.85,
+      "gross_lag1": 0.6286,
+      "net_lag1": 0.5947,
+      "mode_lag1": "haircut/haircut"
+    }
+  ],
+  "top_surviving_lag2": [
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race39",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 39726.9667,
+      "gross_lag2": 0.6877,
+      "net_lag2": 0.6634,
+      "mode_lag2": "real/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 27997.8833,
+      "gross_lag2": 0.6092,
+      "net_lag2": 0.5721,
+      "mode_lag2": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 33675.7167,
+      "gross_lag2": 0.6055,
+      "net_lag2": 0.5684,
+      "mode_lag2": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 27689.4,
+      "gross_lag2": 0.6019,
+      "net_lag2": 0.5648,
+      "mode_lag2": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race33",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 30133.9333,
+      "gross_lag2": 0.5876,
+      "net_lag2": 0.5554,
+      "mode_lag2": "real/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 23027.35,
+      "gross_lag2": 0.5825,
+      "net_lag2": 0.5456,
+      "mode_lag2": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race39",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 32664.9667,
+      "gross_lag2": 0.5738,
+      "net_lag2": 0.5356,
+      "mode_lag2": "real/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race37",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 6935.25,
+      "gross_lag2": 0.5685,
+      "net_lag2": 0.5317,
+      "mode_lag2": "haircut/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race36",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 21004.3667,
+      "gross_lag2": 0.5691,
+      "net_lag2": 0.5312,
+      "mode_lag2": "real/haircut"
+    },
+    {
+      "edge_class": "A_xvenue",
+      "race": "XVENUE:race43",
+      "venue_a": "polymarket",
+      "venue_b": "predictit",
+      "dt_min": 30861.45,
+      "gross_lag2": 0.5718,
+      "net_lag2": 0.531,
+      "mode_lag2": "haircut/haircut"
+    }
+  ],
+  "headline": {
+    "cross_venue_tight": {
+      "xv_tight_lag0_netpos": 1,
+      "xv_tight_lag1_netpos": 1,
+      "xv_tight_lag2_netpos": 0,
+      "xv_tight_lag5_netpos": 0,
+      "xv_tight_lag0_maxnet": 0.2512,
+      "xv_tight_lag1_maxnet": 0.1837,
+      "xv_tight_lag2_maxnet": -0.041,
+      "xv_tight_lag5_maxnet": -0.0473
+    },
+    "cross_venue_all": {
+      "xv_all_lag0_netpos": 1747,
+      "xv_all_lag1_netpos": 1425,
+      "xv_all_lag2_netpos": 1275,
+      "xv_all_lag5_netpos": 1010,
+      "xv_all_lag0_maxnet": 0.8554,
+      "xv_all_lag1_maxnet": 0.6668,
+      "xv_all_lag2_maxnet": 0.6634,
+      "xv_all_lag5_maxnet": 0.6566
+    },
+    "sum_to_one": {
+      "st_lag0_netpos": 163,
+      "st_lag1_netpos": 113,
+      "st_lag2_netpos": 97,
+      "st_lag5_netpos": 67,
+      "st_lag0_maxnet": 0.63,
+      "st_lag1_maxnet": 0.5,
+      "st_lag2_maxnet": 0.435,
+      "st_lag5_maxnet": 0.305
+    },
+    "conditional": {
+      "cd_lag0_netpos": 0,
+      "cd_lag1_netpos": 0,
+      "cd_lag2_netpos": 0,
+      "cd_lag5_netpos": 0,
+      "cd_lag0_maxnet": -0.024,
+      "cd_lag1_maxnet": -0.0272,
+      "cd_lag2_maxnet": -0.0288,
+      "cd_lag5_maxnet": -0.032
+    }
+  },
+  "ranOk": true
+}

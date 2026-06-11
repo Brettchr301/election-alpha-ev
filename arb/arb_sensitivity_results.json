@@ -1,0 +1,845 @@
+{
+  "panel_rows": 403,
+  "races": 17,
+  "venue_pairs": [
+    "polymarket|predictit"
+  ],
+  "fee_x_simultaneity_grid": {
+    "base": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.0218,
+        "total_capital": 0.8458,
+        "profit_per_dollar": 0.02577,
+        "max_net_locked": 0.0218,
+        "max_per_unit": 0.0218
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.1331,
+        "total_capital": 5.1121,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.05,
+        "max_per_unit": 0.05
+      }
+    },
+    "pessimistic": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.0218,
+        "total_capital": 0.8458,
+        "profit_per_dollar": 0.02577,
+        "max_net_locked": 0.0218,
+        "max_per_unit": 0.0218
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.1331,
+        "total_capital": 5.1121,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.05,
+        "max_per_unit": 0.05
+      }
+    },
+    "predictit_zero_fees": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 2,
+        "races": [
+          "RACE|2022|GOVERNOR|MI"
+        ],
+        "total_net_locked": 0.035,
+        "total_capital": 1.925,
+        "profit_per_dollar": 0.01818,
+        "max_net_locked": 0.0175,
+        "max_per_unit": 0.0175
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 8,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|GA"
+        ],
+        "total_net_locked": 0.1564,
+        "total_capital": 7.6836,
+        "profit_per_dollar": 0.02036,
+        "max_net_locked": 0.0522,
+        "max_per_unit": 0.0522
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 15,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|OH"
+        ],
+        "total_net_locked": 0.3632,
+        "total_capital": 14.3368,
+        "profit_per_dollar": 0.02533,
+        "max_net_locked": 0.063,
+        "max_per_unit": 0.063
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 47,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI"
+        ],
+        "total_net_locked": 1.5859,
+        "total_capital": 44.4741,
+        "profit_per_dollar": 0.03566,
+        "max_net_locked": 0.0703,
+        "max_per_unit": 0.0703
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 98,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|FL",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 3.3442,
+        "total_capital": 92.6958,
+        "profit_per_dollar": 0.03608,
+        "max_net_locked": 0.1342,
+        "max_per_unit": 0.1342
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 235,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|FL",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NH",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 8.2822,
+        "total_capital": 222.0178,
+        "profit_per_dollar": 0.0373,
+        "max_net_locked": 0.1624,
+        "max_per_unit": 0.1624
+      }
+    },
+    "predictit_no_withdraw": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 2,
+        "races": [
+          "RACE|2022|GOVERNOR|MI"
+        ],
+        "total_net_locked": 0.035,
+        "total_capital": 1.925,
+        "profit_per_dollar": 0.01818,
+        "max_net_locked": 0.0175,
+        "max_per_unit": 0.0175
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 4,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|MI"
+        ],
+        "total_net_locked": 0.0804,
+        "total_capital": 3.7806,
+        "profit_per_dollar": 0.02127,
+        "max_net_locked": 0.0227,
+        "max_per_unit": 0.0227
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 10,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|OH"
+        ],
+        "total_net_locked": 0.2621,
+        "total_capital": 9.4674,
+        "profit_per_dollar": 0.02768,
+        "max_net_locked": 0.063,
+        "max_per_unit": 0.063
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 38,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI"
+        ],
+        "total_net_locked": 1.305,
+        "total_capital": 35.706,
+        "profit_per_dollar": 0.03655,
+        "max_net_locked": 0.07,
+        "max_per_unit": 0.07
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 78,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 2.8086,
+        "total_capital": 73.2389,
+        "profit_per_dollar": 0.03835,
+        "max_net_locked": 0.1182,
+        "max_per_unit": 0.1182
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 198,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NH",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 6.8003,
+        "total_capital": 186.0247,
+        "profit_per_dollar": 0.03656,
+        "max_net_locked": 0.1464,
+        "max_per_unit": 0.1464
+      }
+    },
+    "predictit_no_profit": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 2,
+        "races": [
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.0563,
+        "total_capital": 1.7437,
+        "profit_per_dollar": 0.03229,
+        "max_net_locked": 0.0542,
+        "max_per_unit": 0.0542
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 12,
+        "races": [
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.3611,
+        "total_capital": 10.4389,
+        "profit_per_dollar": 0.03459,
+        "max_net_locked": 0.0824,
+        "max_per_unit": 0.0824
+      }
+    },
+    "all_zero_fees": {
+      "dt_le_30min": {
+        "n_obs": 8,
+        "n_true_arbs": 8,
+        "races": [
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|OH"
+        ],
+        "total_net_locked": 0.0852,
+        "total_capital": 7.9148,
+        "profit_per_dollar": 0.01076,
+        "max_net_locked": 0.0375,
+        "max_per_unit": 0.0375
+      },
+      "dt_le_60min": {
+        "n_obs": 24,
+        "n_true_arbs": 24,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|OH",
+          "RACE|2024|SENATE|AZ"
+        ],
+        "total_net_locked": 0.415,
+        "total_capital": 23.585,
+        "profit_per_dollar": 0.0176,
+        "max_net_locked": 0.0722,
+        "max_per_unit": 0.0722
+      },
+      "dt_le_120min": {
+        "n_obs": 36,
+        "n_true_arbs": 35,
+        "races": [
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|OH",
+          "RACE|2024|SENATE|AZ"
+        ],
+        "total_net_locked": 0.7951,
+        "total_capital": 34.2049,
+        "profit_per_dollar": 0.02325,
+        "max_net_locked": 0.083,
+        "max_per_unit": 0.083
+      },
+      "dt_le_360min": {
+        "n_obs": 96,
+        "n_true_arbs": 95,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NH",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|AZ"
+        ],
+        "total_net_locked": 2.9711,
+        "total_capital": 92.0289,
+        "profit_per_dollar": 0.03228,
+        "max_net_locked": 0.0903,
+        "max_per_unit": 0.0903
+      },
+      "dt_le_720min": {
+        "n_obs": 175,
+        "n_true_arbs": 174,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|FL",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NH",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|AZ",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 6.104,
+        "total_capital": 167.896,
+        "profit_per_dollar": 0.03636,
+        "max_net_locked": 0.1542,
+        "max_per_unit": 0.1542
+      },
+      "dt_le_1440min": {
+        "n_obs": 403,
+        "n_true_arbs": 402,
+        "races": [
+          "RACE|2022|GOVERNOR|AZ",
+          "RACE|2022|GOVERNOR|FL",
+          "RACE|2022|GOVERNOR|GA",
+          "RACE|2022|GOVERNOR|MI",
+          "RACE|2022|GOVERNOR|NV",
+          "RACE|2022|GOVERNOR|WI",
+          "RACE|2022|SENATE|AZ",
+          "RACE|2022|SENATE|FL",
+          "RACE|2022|SENATE|GA",
+          "RACE|2022|SENATE|NC",
+          "RACE|2022|SENATE|NH",
+          "RACE|2022|SENATE|NV",
+          "RACE|2022|SENATE|OH",
+          "RACE|2022|SENATE|PA",
+          "RACE|2022|SENATE|WI",
+          "RACE|2024|SENATE|AZ",
+          "RACE|2024|SENATE|OH"
+        ],
+        "total_net_locked": 14.7015,
+        "total_capital": 387.2985,
+        "profit_per_dollar": 0.03796,
+        "max_net_locked": 0.1824,
+        "max_per_unit": 0.1824
+      }
+    }
+  },
+  "size_slippage_sweep_24h_basefees": {
+    "slip_0bps_per_leg": {
+      "fill_100pct": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.1331,
+        "total_capital": 5.1121,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.05,
+        "max_per_unit": 0.05
+      },
+      "fill_50pct": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.06655,
+        "total_capital": 2.55605,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.025,
+        "max_per_unit": 0.05
+      },
+      "fill_25pct": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.03328,
+        "total_capital": 1.27802,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.0125,
+        "max_per_unit": 0.05
+      },
+      "fill_10pct": {
+        "n_obs": 403,
+        "n_true_arbs": 6,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.01331,
+        "total_capital": 0.51121,
+        "profit_per_dollar": 0.02604,
+        "max_net_locked": 0.005,
+        "max_per_unit": 0.05
+      }
+    },
+    "slip_5bps_per_leg": {
+      "fill_100pct": {
+        "n_obs": 403,
+        "n_true_arbs": 5,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.08022,
+        "total_capital": 4.2787,
+        "profit_per_dollar": 0.01875,
+        "max_net_locked": 0.04022,
+        "max_per_unit": 0.04022
+      },
+      "fill_50pct": {
+        "n_obs": 403,
+        "n_true_arbs": 5,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.04011,
+        "total_capital": 2.13935,
+        "profit_per_dollar": 0.01875,
+        "max_net_locked": 0.02011,
+        "max_per_unit": 0.04022
+      },
+      "fill_25pct": {
+        "n_obs": 403,
+        "n_true_arbs": 5,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.02006,
+        "total_capital": 1.06968,
+        "profit_per_dollar": 0.01875,
+        "max_net_locked": 0.01006,
+        "max_per_unit": 0.04022
+      },
+      "fill_10pct": {
+        "n_obs": 403,
+        "n_true_arbs": 5,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.00802,
+        "total_capital": 0.42787,
+        "profit_per_dollar": 0.01875,
+        "max_net_locked": 0.00402,
+        "max_per_unit": 0.04022
+      }
+    },
+    "slip_10bps_per_leg": {
+      "fill_100pct": {
+        "n_obs": 403,
+        "n_true_arbs": 3,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.04445,
+        "total_capital": 2.5597,
+        "profit_per_dollar": 0.01737,
+        "max_net_locked": 0.03045,
+        "max_per_unit": 0.03045
+      },
+      "fill_50pct": {
+        "n_obs": 403,
+        "n_true_arbs": 3,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.02222,
+        "total_capital": 1.27985,
+        "profit_per_dollar": 0.01737,
+        "max_net_locked": 0.01522,
+        "max_per_unit": 0.03045
+      },
+      "fill_25pct": {
+        "n_obs": 403,
+        "n_true_arbs": 3,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.01111,
+        "total_capital": 0.63993,
+        "profit_per_dollar": 0.01737,
+        "max_net_locked": 0.00761,
+        "max_per_unit": 0.03045
+      },
+      "fill_10pct": {
+        "n_obs": 403,
+        "n_true_arbs": 3,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.00444,
+        "total_capital": 0.25597,
+        "profit_per_dollar": 0.01737,
+        "max_net_locked": 0.00304,
+        "max_per_unit": 0.03045
+      }
+    },
+    "slip_20bps_per_leg": {
+      "fill_100pct": {
+        "n_obs": 403,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.0109,
+        "total_capital": 0.8576,
+        "profit_per_dollar": 0.01271,
+        "max_net_locked": 0.0109,
+        "max_per_unit": 0.0109
+      },
+      "fill_50pct": {
+        "n_obs": 403,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.00545,
+        "total_capital": 0.4288,
+        "profit_per_dollar": 0.01271,
+        "max_net_locked": 0.00545,
+        "max_per_unit": 0.0109
+      },
+      "fill_25pct": {
+        "n_obs": 403,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.00272,
+        "total_capital": 0.2144,
+        "profit_per_dollar": 0.01271,
+        "max_net_locked": 0.00272,
+        "max_per_unit": 0.0109
+      },
+      "fill_10pct": {
+        "n_obs": 403,
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "total_net_locked": 0.00109,
+        "total_capital": 0.08576,
+        "profit_per_dollar": 0.01271,
+        "max_net_locked": 0.00109,
+        "max_per_unit": 0.0109
+      }
+    },
+    "slip_30bps_per_leg": {
+      "fill_100pct": {
+        "n_obs": 403,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "fill_50pct": {
+        "n_obs": 403,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "fill_25pct": {
+        "n_obs": 403,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      },
+      "fill_10pct": {
+        "n_obs": 403,
+        "n_true_arbs": 0,
+        "races": [],
+        "total_net_locked": 0.0,
+        "total_capital": 0.0,
+        "profit_per_dollar": 0.0,
+        "max_net_locked": null,
+        "max_per_unit": null
+      }
+    }
+  },
+  "slippage_per_leg_that_kills_all_24h_arbs": 0.0256,
+  "robustness": {
+    "n_true_arbs_base_24h": 6,
+    "distinct_races": 1,
+    "distinct_cycles": [
+      2022
+    ],
+    "distinct_venue_pairs": [
+      "polymarket|predictit"
+    ],
+    "races_breakdown": {
+      "RACE|2022|SENATE|NC": 6
+    },
+    "total_races_in_panel": 17,
+    "total_cycles_in_panel": [
+      2022,
+      2024
+    ],
+    "concentration_note": "All surviving arbs concentrate in a SINGLE race and SINGLE cycle on the SINGLE available venue pair."
+  }
+}

@@ -1,0 +1,2638 @@
+{
+  "config_frozen": true,
+  "seed": 20260605,
+  "nboot": 10000,
+  "primary_cell": "H7|logit_walkforward|thr0.05|flat_unit",
+  "primary": {
+    "n_bets": 38,
+    "ev_per_bet_gross": 0.4086605263157895,
+    "ev_per_bet_net": 0.35208157894736847,
+    "total_pnl_gross": 15.5291,
+    "total_pnl_net": 13.379100000000001,
+    "fees_total": 2.1499999999999995,
+    "sharpe_net": 0.7733527025608509,
+    "max_drawdown_net": -1.62,
+    "ci95_net_lo": -0.18666666666666668,
+    "ci95_net_hi": 0.4635714285714286,
+    "ci95_gross_lo": -0.11666666666666668,
+    "ci95_gross_hi": 0.5207142857142857,
+    "per_cycle": {
+      "2019": {
+        "n": 1,
+        "pnl_net": 0.5000000000000001,
+        "pnl_gross": 0.5700000000000001,
+        "ev_per_bet_net": 0.5000000000000001,
+        "win_rate": 1.0
+      },
+      "2020": {
+        "n": 5,
+        "pnl_net": -1.6199999999999999,
+        "pnl_gross": -1.27,
+        "ev_per_bet_net": -0.32399999999999995,
+        "win_rate": 0.0
+      },
+      "2022": {
+        "n": 26,
+        "pnl_net": 11.754100000000001,
+        "pnl_gross": 13.154100000000001,
+        "ev_per_bet_net": 0.4520807692307693,
+        "win_rate": 0.7692307692307693
+      },
+      "2024": {
+        "n": 6,
+        "pnl_net": 2.745,
+        "pnl_gross": 3.075,
+        "ev_per_bet_net": 0.4575,
+        "win_rate": 0.8333333333333334
+      }
+    }
+  },
+  "null_same_cell": {
+    "n_bets": 0,
+    "ev_per_bet_gross": 0.0,
+    "ev_per_bet_net": 0.0,
+    "total_pnl_gross": 0.0,
+    "total_pnl_net": 0.0,
+    "fees_total": 0.0,
+    "sharpe_net": NaN,
+    "max_drawdown_net": 0.0,
+    "ci95_net_lo": NaN,
+    "ci95_net_hi": NaN,
+    "per_cycle": {}
+  },
+  "decision_rule": "Declare POSITIVE EV only if the cycle-block-bootstrap 95% CI lower bound on mean net PnL/bet is > 0 at the primary horizon (T-7), primary threshold (0.05), primary model (logit_walkforward), and primary stake (flat_unit). Otherwise report 'no edge after fees' or 'insufficient evidence'.",
+  "all_cells": {
+    "H7|market_null|thr0.0|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.0|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.02|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.02|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.05|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.05|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.08|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.08|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.1|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|market_null|thr0.1|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H7|logit_walkforward|thr0.0|flat_unit": {
+      "n_bets": 42,
+      "ev_per_bet_gross": 0.3883119047619048,
+      "ev_per_bet_net": 0.3304547619047619,
+      "total_pnl_gross": 16.3091,
+      "total_pnl_net": 13.879100000000001,
+      "fees_total": 2.4299999999999997,
+      "sharpe_net": 0.7165231797840339,
+      "max_drawdown_net": -2.06,
+      "ci95_net_lo": -0.14312500000000003,
+      "ci95_net_hi": 0.4545181818181818,
+      "ci95_gross_lo": -0.07687500000000001,
+      "ci95_gross_hi": 0.5090636363636365,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": 0.9400000000000002,
+          "pnl_gross": 1.15,
+          "ev_per_bet_net": 0.3133333333333334,
+          "win_rate": 0.6666666666666666
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -2.06,
+          "pnl_gross": -1.6400000000000001,
+          "ev_per_bet_net": -0.3433333333333333,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 12.254100000000001,
+          "pnl_gross": 13.724100000000004,
+          "ev_per_bet_net": 0.4538555555555556,
+          "win_rate": 0.7777777777777778
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.745,
+          "pnl_gross": 3.075,
+          "ev_per_bet_net": 0.4575,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.0|fractional_kelly_capped": {
+      "n_bets": 42,
+      "ev_per_bet_gross": 0.09054631271670625,
+      "ev_per_bet_net": 0.07532969812101738,
+      "total_pnl_gross": 3.802945134101663,
+      "total_pnl_net": 3.16384732108273,
+      "fees_total": 0.6390978130189325,
+      "sharpe_net": 0.5385819701718793,
+      "max_drawdown_net": -0.38250201153587804,
+      "ci95_net_lo": -0.030027570241261355,
+      "ci95_net_hi": 0.10933992584491019,
+      "ci95_gross_lo": -0.016440994255465958,
+      "ci95_gross_hi": 0.12312427486544586,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": 0.11225387936452583,
+          "pnl_gross": 0.1427345837142341,
+          "ev_per_bet_net": 0.037417959788175276,
+          "win_rate": 0.6666666666666666
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.382502011535878,
+          "pnl_gross": -0.2907035320134277,
+          "ev_per_bet_net": -0.06375033525597966,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 2.6909948483706443,
+          "pnl_gross": 3.1366223529141473,
+          "ev_per_bet_net": 0.09966647586557942,
+          "win_rate": 0.7777777777777778
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.7431006048834377,
+          "pnl_gross": 0.8142917294867095,
+          "ev_per_bet_net": 0.12385010081390628,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.02|flat_unit": {
+      "n_bets": 42,
+      "ev_per_bet_gross": 0.3883119047619048,
+      "ev_per_bet_net": 0.3304547619047619,
+      "total_pnl_gross": 16.3091,
+      "total_pnl_net": 13.879100000000001,
+      "fees_total": 2.4299999999999997,
+      "sharpe_net": 0.7165231797840339,
+      "max_drawdown_net": -2.06,
+      "ci95_net_lo": -0.14312500000000003,
+      "ci95_net_hi": 0.4545181818181818,
+      "ci95_gross_lo": -0.07687500000000001,
+      "ci95_gross_hi": 0.5090636363636365,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": 0.9400000000000002,
+          "pnl_gross": 1.15,
+          "ev_per_bet_net": 0.3133333333333334,
+          "win_rate": 0.6666666666666666
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -2.06,
+          "pnl_gross": -1.6400000000000001,
+          "ev_per_bet_net": -0.3433333333333333,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 12.254100000000001,
+          "pnl_gross": 13.724100000000004,
+          "ev_per_bet_net": 0.4538555555555556,
+          "win_rate": 0.7777777777777778
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.745,
+          "pnl_gross": 3.075,
+          "ev_per_bet_net": 0.4575,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.02|fractional_kelly_capped": {
+      "n_bets": 42,
+      "ev_per_bet_gross": 0.09054631271670625,
+      "ev_per_bet_net": 0.07532969812101738,
+      "total_pnl_gross": 3.802945134101663,
+      "total_pnl_net": 3.16384732108273,
+      "fees_total": 0.6390978130189325,
+      "sharpe_net": 0.5385819701718793,
+      "max_drawdown_net": -0.38250201153587804,
+      "ci95_net_lo": -0.030027570241261355,
+      "ci95_net_hi": 0.10933992584491019,
+      "ci95_gross_lo": -0.016440994255465958,
+      "ci95_gross_hi": 0.12312427486544586,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": 0.11225387936452583,
+          "pnl_gross": 0.1427345837142341,
+          "ev_per_bet_net": 0.037417959788175276,
+          "win_rate": 0.6666666666666666
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.382502011535878,
+          "pnl_gross": -0.2907035320134277,
+          "ev_per_bet_net": -0.06375033525597966,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 2.6909948483706443,
+          "pnl_gross": 3.1366223529141473,
+          "ev_per_bet_net": 0.09966647586557942,
+          "win_rate": 0.7777777777777778
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.7431006048834377,
+          "pnl_gross": 0.8142917294867095,
+          "ev_per_bet_net": 0.12385010081390628,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.05|flat_unit": {
+      "n_bets": 38,
+      "ev_per_bet_gross": 0.4086605263157895,
+      "ev_per_bet_net": 0.35208157894736847,
+      "total_pnl_gross": 15.5291,
+      "total_pnl_net": 13.379100000000001,
+      "fees_total": 2.1499999999999995,
+      "sharpe_net": 0.7733527025608509,
+      "max_drawdown_net": -1.62,
+      "ci95_net_lo": -0.18666666666666668,
+      "ci95_net_hi": 0.4635714285714286,
+      "ci95_gross_lo": -0.11666666666666668,
+      "ci95_gross_hi": 0.5207142857142857,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.5000000000000001,
+          "pnl_gross": 0.5700000000000001,
+          "ev_per_bet_net": 0.5000000000000001,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -1.6199999999999999,
+          "pnl_gross": -1.27,
+          "ev_per_bet_net": -0.32399999999999995,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 11.754100000000001,
+          "pnl_gross": 13.154100000000001,
+          "ev_per_bet_net": 0.4520807692307693,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.745,
+          "pnl_gross": 3.075,
+          "ev_per_bet_net": 0.4575,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.05|fractional_kelly_capped": {
+      "n_bets": 38,
+      "ev_per_bet_gross": 0.09739247585265412,
+      "ev_per_bet_net": 0.0815788853144839,
+      "total_pnl_gross": 3.7009140824008564,
+      "total_pnl_net": 3.099997641950388,
+      "fees_total": 0.6009164404504675,
+      "sharpe_net": 0.5649294218499914,
+      "max_drawdown_net": -0.33409781130369365,
+      "ci95_net_lo": -0.04599304606999547,
+      "ci95_net_hi": 0.11446287710959412,
+      "ci95_gross_lo": -0.03062015503875969,
+      "ci95_gross_hi": 0.12579582846487875,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.05813953488372095,
+          "pnl_gross": 0.06627906976744187,
+          "ev_per_bet_net": 0.05813953488372095,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -0.3340978113036937,
+          "pnl_gross": -0.25,
+          "ev_per_bet_net": -0.06681956226073874,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 2.6328553134869233,
+          "pnl_gross": 3.070343283146705,
+          "ev_per_bet_net": 0.10126366590334321,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.7431006048834377,
+          "pnl_gross": 0.8142917294867095,
+          "ev_per_bet_net": 0.12385010081390628,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.08|flat_unit": {
+      "n_bets": 38,
+      "ev_per_bet_gross": 0.4086605263157895,
+      "ev_per_bet_net": 0.35208157894736847,
+      "total_pnl_gross": 15.5291,
+      "total_pnl_net": 13.379100000000001,
+      "fees_total": 2.1499999999999995,
+      "sharpe_net": 0.7733527025608509,
+      "max_drawdown_net": -1.62,
+      "ci95_net_lo": -0.18666666666666668,
+      "ci95_net_hi": 0.4635714285714286,
+      "ci95_gross_lo": -0.11666666666666668,
+      "ci95_gross_hi": 0.5207142857142857,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.5000000000000001,
+          "pnl_gross": 0.5700000000000001,
+          "ev_per_bet_net": 0.5000000000000001,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -1.6199999999999999,
+          "pnl_gross": -1.27,
+          "ev_per_bet_net": -0.32399999999999995,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 11.754100000000001,
+          "pnl_gross": 13.154100000000001,
+          "ev_per_bet_net": 0.4520807692307693,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.745,
+          "pnl_gross": 3.075,
+          "ev_per_bet_net": 0.4575,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.08|fractional_kelly_capped": {
+      "n_bets": 38,
+      "ev_per_bet_gross": 0.09739247585265412,
+      "ev_per_bet_net": 0.0815788853144839,
+      "total_pnl_gross": 3.7009140824008564,
+      "total_pnl_net": 3.099997641950388,
+      "fees_total": 0.6009164404504675,
+      "sharpe_net": 0.5649294218499914,
+      "max_drawdown_net": -0.33409781130369365,
+      "ci95_net_lo": -0.04599304606999547,
+      "ci95_net_hi": 0.11446287710959412,
+      "ci95_gross_lo": -0.03062015503875969,
+      "ci95_gross_hi": 0.12579582846487875,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.05813953488372095,
+          "pnl_gross": 0.06627906976744187,
+          "ev_per_bet_net": 0.05813953488372095,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -0.3340978113036937,
+          "pnl_gross": -0.25,
+          "ev_per_bet_net": -0.06681956226073874,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 2.6328553134869233,
+          "pnl_gross": 3.070343283146705,
+          "ev_per_bet_net": 0.10126366590334321,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.7431006048834377,
+          "pnl_gross": 0.8142917294867095,
+          "ev_per_bet_net": 0.12385010081390628,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.1|flat_unit": {
+      "n_bets": 37,
+      "ev_per_bet_gross": 0.40511081081081085,
+      "ev_per_bet_net": 0.3488945945945946,
+      "total_pnl_gross": 14.9891,
+      "total_pnl_net": 12.9091,
+      "fees_total": 2.0799999999999996,
+      "sharpe_net": 0.7566301953392183,
+      "max_drawdown_net": -1.62,
+      "ci95_net_lo": -0.18666666666666668,
+      "ci95_net_hi": 0.4625000000000001,
+      "ci95_gross_lo": -0.11666666666666668,
+      "ci95_gross_hi": 0.5175,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.5000000000000001,
+          "pnl_gross": 0.5700000000000001,
+          "ev_per_bet_net": 0.5000000000000001,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -1.6199999999999999,
+          "pnl_gross": -1.27,
+          "ev_per_bet_net": -0.32399999999999995,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 11.754100000000001,
+          "pnl_gross": 13.154100000000001,
+          "ev_per_bet_net": 0.4520807692307693,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 5,
+          "pnl_net": 2.2750000000000004,
+          "pnl_gross": 2.535,
+          "ev_per_bet_net": 0.45500000000000007,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H7|logit_walkforward|thr0.1|fractional_kelly_capped": {
+      "n_bets": 37,
+      "ev_per_bet_gross": 0.09843833595207954,
+      "ev_per_bet_net": 0.08240299149807159,
+      "total_pnl_gross": 3.642218430226943,
+      "total_pnl_net": 3.048910685428649,
+      "fees_total": 0.5933077447982936,
+      "sharpe_net": 0.5632208229447085,
+      "max_drawdown_net": -0.33409781130369365,
+      "ci95_net_lo": -0.04599304606999547,
+      "ci95_net_hi": 0.12502553054090326,
+      "ci95_gross_lo": -0.03062015503875969,
+      "ci95_gross_hi": 0.1369791911800397,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.05813953488372095,
+          "pnl_gross": 0.06627906976744187,
+          "ev_per_bet_net": 0.05813953488372095,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -0.3340978113036937,
+          "pnl_gross": -0.25,
+          "ev_per_bet_net": -0.06681956226073874,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 2.6328553134869233,
+          "pnl_gross": 3.070343283146705,
+          "ev_per_bet_net": 0.10126366590334321,
+          "win_rate": 0.7692307692307693
+        },
+        "2024": {
+          "n": 5,
+          "pnl_net": 0.6920136483616985,
+          "pnl_gross": 0.7555960773127964,
+          "ev_per_bet_net": 0.1384027296723397,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.0|flat_unit": {
+      "n_bets": 14,
+      "ev_per_bet_gross": 0.39364285714285707,
+      "ev_per_bet_net": 0.34292857142857136,
+      "total_pnl_gross": 5.510999999999999,
+      "total_pnl_net": 4.800999999999999,
+      "fees_total": 0.7100000000000001,
+      "sharpe_net": 0.6425509726208457,
+      "max_drawdown_net": -0.7655000000000003,
+      "ci95_net_lo": -0.6950000000000001,
+      "ci95_net_hi": 0.4227692307692308,
+      "ci95_gross_lo": -0.655,
+      "ci95_gross_hi": 0.4743076923076923,
+      "per_cycle": {
+        "2022": {
+          "n": 13,
+          "pnl_net": 5.4959999999999996,
+          "pnl_gross": 6.1659999999999995,
+          "ev_per_bet_net": 0.42276923076923073,
+          "win_rate": 0.6923076923076923
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.6950000000000001,
+          "pnl_gross": -0.655,
+          "ev_per_bet_net": -0.6950000000000001,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.0|fractional_kelly_capped": {
+      "n_bets": 14,
+      "ev_per_bet_gross": 0.08855937289753665,
+      "ev_per_bet_net": 0.07386941398130087,
+      "total_pnl_gross": 1.239831220565513,
+      "total_pnl_net": 1.0341717957382122,
+      "fees_total": 0.20565942482730096,
+      "sharpe_net": 0.5896905044333262,
+      "max_drawdown_net": -0.16862720560630717,
+      "ci95_net_lo": -0.053053435114503826,
+      "ci95_net_hi": 0.08363271006559356,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.09921778619734717,
+      "per_cycle": {
+        "2022": {
+          "n": 13,
+          "pnl_net": 1.087225230852716,
+          "pnl_gross": 1.2898312205655131,
+          "ev_per_bet_net": 0.08363271006559353,
+          "win_rate": 0.6923076923076923
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.053053435114503826,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.053053435114503826,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.02|flat_unit": {
+      "n_bets": 12,
+      "ev_per_bet_gross": 0.4387666666666666,
+      "ev_per_bet_net": 0.3862666666666667,
+      "total_pnl_gross": 5.265199999999999,
+      "total_pnl_net": 4.6352,
+      "fees_total": 0.63,
+      "sharpe_net": 0.728543915479923,
+      "max_drawdown_net": -0.7655000000000003,
+      "ci95_net_lo": -0.6950000000000001,
+      "ci95_net_hi": 0.4845636363636364,
+      "ci95_gross_lo": -0.655,
+      "ci95_gross_hi": 0.5382,
+      "per_cycle": {
+        "2022": {
+          "n": 11,
+          "pnl_net": 5.3302000000000005,
+          "pnl_gross": 5.9201999999999995,
+          "ev_per_bet_net": 0.4845636363636364,
+          "win_rate": 0.7272727272727273
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.6950000000000001,
+          "pnl_gross": -0.655,
+          "ev_per_bet_net": -0.6950000000000001,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.02|fractional_kelly_capped": {
+      "n_bets": 12,
+      "ev_per_bet_gross": 0.10295526989420774,
+      "ev_per_bet_net": 0.08617043125893126,
+      "total_pnl_gross": 1.235463238730493,
+      "total_pnl_net": 1.034045175107175,
+      "fees_total": 0.20141806362331763,
+      "sharpe_net": 0.6555057582683478,
+      "max_drawdown_net": -0.16862720560630717,
+      "ci95_net_lo": -0.053053435114503826,
+      "ci95_net_hi": 0.098827146383789,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.11686029443004481,
+      "per_cycle": {
+        "2022": {
+          "n": 11,
+          "pnl_net": 1.0870986102216789,
+          "pnl_gross": 1.285463238730493,
+          "ev_per_bet_net": 0.09882714638378899,
+          "win_rate": 0.7272727272727273
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.053053435114503826,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.053053435114503826,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.05|flat_unit": {
+      "n_bets": 10,
+      "ev_per_bet_gross": 0.5250199999999999,
+      "ev_per_bet_net": 0.47302,
+      "total_pnl_gross": 5.2501999999999995,
+      "total_pnl_net": 4.7302,
+      "fees_total": 0.5199999999999999,
+      "sharpe_net": 1.0571076789030247,
+      "max_drawdown_net": -0.24000000000000005,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 10,
+          "pnl_net": 4.7302,
+          "pnl_gross": 5.2501999999999995,
+          "ev_per_bet_net": 0.47302,
+          "win_rate": 0.7
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.05|fractional_kelly_capped": {
+      "n_bets": 10,
+      "ev_per_bet_gross": 0.12001980872153413,
+      "ev_per_bet_net": 0.10107417581185581,
+      "total_pnl_gross": 1.2001980872153413,
+      "total_pnl_net": 1.010741758118558,
+      "fees_total": 0.18945632909678306,
+      "sharpe_net": 0.738934751396683,
+      "max_drawdown_net": -0.1155737704918034,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 10,
+          "pnl_net": 1.010741758118558,
+          "pnl_gross": 1.2001980872153413,
+          "ev_per_bet_net": 0.10107417581185581,
+          "win_rate": 0.7
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.08|flat_unit": {
+      "n_bets": 8,
+      "ev_per_bet_gross": 0.5800000000000001,
+      "ev_per_bet_net": 0.52875,
+      "total_pnl_gross": 4.640000000000001,
+      "total_pnl_net": 4.23,
+      "fees_total": 0.41,
+      "sharpe_net": 1.2784356324051536,
+      "max_drawdown_net": -0.2705000000000002,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 8,
+          "pnl_net": 4.23,
+          "pnl_gross": 4.640000000000001,
+          "ev_per_bet_net": 0.52875,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.08|fractional_kelly_capped": {
+      "n_bets": 8,
+      "ev_per_bet_gross": 0.13951057323678942,
+      "ev_per_bet_net": 0.11890851480149549,
+      "total_pnl_gross": 1.1160845858943154,
+      "total_pnl_net": 0.9512681184119639,
+      "fees_total": 0.16481646748235151,
+      "sharpe_net": 0.8443082293582111,
+      "max_drawdown_net": -0.1897890666898583,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 8,
+          "pnl_net": 0.9512681184119639,
+          "pnl_gross": 1.1160845858943154,
+          "ev_per_bet_net": 0.11890851480149549,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.1|flat_unit": {
+      "n_bets": 5,
+      "ev_per_bet_gross": 0.6439999999999999,
+      "ev_per_bet_net": 0.6039999999999999,
+      "total_pnl_gross": 3.2199999999999998,
+      "total_pnl_net": 3.0199999999999996,
+      "fees_total": 0.2,
+      "sharpe_net": 1.5919043239341446,
+      "max_drawdown_net": -0.07050000000000001,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 5,
+          "pnl_net": 3.0199999999999996,
+          "pnl_gross": 3.2199999999999998,
+          "ev_per_bet_net": 0.6039999999999999,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H7|consensus_tilt|thr0.1|fractional_kelly_capped": {
+      "n_bets": 5,
+      "ev_per_bet_gross": 0.1649548266332268,
+      "ev_per_bet_net": 0.14332011709652487,
+      "total_pnl_gross": 0.824774133166134,
+      "total_pnl_net": 0.7166005854826243,
+      "fees_total": 0.10817354768350967,
+      "sharpe_net": 0.9249807480400236,
+      "max_drawdown_net": -0.1155737704918034,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 5,
+          "pnl_net": 0.7166005854826243,
+          "pnl_gross": 0.824774133166134,
+          "ev_per_bet_net": 0.14332011709652487,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H30|market_null|thr0.0|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.0|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.02|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.02|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.05|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.05|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.08|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.08|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.1|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|market_null|thr0.1|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H30|logit_walkforward|thr0.0|flat_unit": {
+      "n_bets": 44,
+      "ev_per_bet_gross": 0.24170227272727277,
+      "ev_per_bet_net": 0.18397499999999997,
+      "total_pnl_gross": 10.634900000000002,
+      "total_pnl_net": 8.094899999999999,
+      "fees_total": 2.539999999999999,
+      "sharpe_net": 0.3296635056338054,
+      "max_drawdown_net": -1.802,
+      "ci95_net_lo": -0.16625,
+      "ci95_net_hi": 0.29322708333333336,
+      "ci95_gross_lo": -0.09625000000000003,
+      "ci95_gross_hi": 0.34822708333333335,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.85,
+          "pnl_gross": -0.7100000000000001,
+          "ev_per_bet_net": -0.425,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.48000000000000015,
+          "pnl_gross": -0.06000000000000011,
+          "ev_per_bet_net": -0.08000000000000003,
+          "win_rate": 0.3333333333333333
+        },
+        "2022": {
+          "n": 30,
+          "pnl_net": 7.0999,
+          "pnl_gross": 8.749899999999998,
+          "ev_per_bet_net": 0.23666333333333334,
+          "win_rate": 0.6333333333333333
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.325,
+          "pnl_gross": 2.6550000000000002,
+          "ev_per_bet_net": 0.3875,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.0|fractional_kelly_capped": {
+      "n_bets": 44,
+      "ev_per_bet_gross": 0.08389077441773408,
+      "ev_per_bet_net": 0.07263315666442924,
+      "total_pnl_gross": 3.6911940743802996,
+      "total_pnl_net": 3.1958588932348864,
+      "fees_total": 0.4953351811454131,
+      "sharpe_net": 0.4258030844847035,
+      "max_drawdown_net": -0.33219502380558263,
+      "ci95_net_lo": -0.04124342753777015,
+      "ci95_net_hi": 0.097939064264918,
+      "ci95_gross_lo": -0.027765155431355052,
+      "ci95_gross_hi": 0.10870320327308722,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.12608365295614227,
+          "pnl_gross": -0.09761385428827882,
+          "ev_per_bet_net": -0.06304182647807113,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.20386376734601888,
+          "pnl_gross": -0.12450738916256159,
+          "ev_per_bet_net": -0.03397729455766981,
+          "win_rate": 0.3333333333333333
+        },
+        "2022": {
+          "n": 30,
+          "pnl_net": 2.987118083806361,
+          "pnl_gross": 3.3124803180750457,
+          "ev_per_bet_net": 0.09957060279354538,
+          "win_rate": 0.6333333333333333
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.5386882297306861,
+          "pnl_gross": 0.6008349997560942,
+          "ev_per_bet_net": 0.08978137162178101,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.02|flat_unit": {
+      "n_bets": 43,
+      "ev_per_bet_gross": 0.2568581395348838,
+      "ev_per_bet_net": 0.19941627906976747,
+      "total_pnl_gross": 11.044900000000002,
+      "total_pnl_net": 8.574900000000001,
+      "fees_total": 2.4699999999999993,
+      "sharpe_net": 0.35925584660724824,
+      "max_drawdown_net": -1.322,
+      "ci95_net_lo": -0.16625,
+      "ci95_net_hi": 0.30625,
+      "ci95_gross_lo": -0.09625000000000003,
+      "ci95_gross_hi": 0.36275,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.85,
+          "pnl_gross": -0.7100000000000001,
+          "ev_per_bet_net": -0.425,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.48000000000000015,
+          "pnl_gross": -0.06000000000000011,
+          "ev_per_bet_net": -0.08000000000000003,
+          "win_rate": 0.3333333333333333
+        },
+        "2022": {
+          "n": 29,
+          "pnl_net": 7.5799,
+          "pnl_gross": 9.159899999999999,
+          "ev_per_bet_net": 0.2613758620689655,
+          "win_rate": 0.6551724137931034
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.325,
+          "pnl_gross": 2.6550000000000002,
+          "ev_per_bet_net": 0.3875,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.02|fractional_kelly_capped": {
+      "n_bets": 43,
+      "ev_per_bet_gross": 0.08656481708209585,
+      "ev_per_bet_net": 0.07516884940999535,
+      "total_pnl_gross": 3.7222871345301214,
+      "total_pnl_net": 3.2322605246298,
+      "fees_total": 0.4900266099003216,
+      "sharpe_net": 0.4376468687216475,
+      "max_drawdown_net": -0.2957933924106695,
+      "ci95_net_lo": -0.04124342753777015,
+      "ci95_net_hi": 0.10177736985519889,
+      "ci95_gross_lo": -0.027765155431355052,
+      "ci95_gross_hi": 0.11269738222802748,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.12608365295614227,
+          "pnl_gross": -0.09761385428827882,
+          "ev_per_bet_net": -0.06304182647807113,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.20386376734601888,
+          "pnl_gross": -0.12450738916256159,
+          "ev_per_bet_net": -0.03397729455766981,
+          "win_rate": 0.3333333333333333
+        },
+        "2022": {
+          "n": 29,
+          "pnl_net": 3.0235197152012745,
+          "pnl_gross": 3.3435733782248676,
+          "ev_per_bet_net": 0.10425930052418188,
+          "win_rate": 0.6551724137931034
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.5386882297306861,
+          "pnl_gross": 0.6008349997560942,
+          "ev_per_bet_net": 0.08978137162178101,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.05|flat_unit": {
+      "n_bets": 37,
+      "ev_per_bet_gross": 0.26770000000000005,
+      "ev_per_bet_net": 0.21067297297297297,
+      "total_pnl_gross": 9.904900000000001,
+      "total_pnl_net": 7.7949,
+      "fees_total": 2.11,
+      "sharpe_net": 0.36887704741368044,
+      "max_drawdown_net": -1.6020000000000003,
+      "ci95_net_lo": -0.24285714285714288,
+      "ci95_net_hi": 0.3164966666666667,
+      "ci95_gross_lo": -0.17285714285714285,
+      "ci95_gross_hi": 0.37049666666666675,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.85,
+          "pnl_gross": -0.7100000000000001,
+          "ev_per_bet_net": -0.425,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -0.8500000000000001,
+          "pnl_gross": -0.5,
+          "ev_per_bet_net": -0.17,
+          "win_rate": 0.2
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 7.9699,
+          "pnl_gross": 9.3399,
+          "ev_per_bet_net": 0.3065346153846154,
+          "win_rate": 0.6923076923076923
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 1.5250000000000001,
+          "pnl_gross": 1.7750000000000001,
+          "ev_per_bet_net": 0.38125000000000003,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.05|fractional_kelly_capped": {
+      "n_bets": 37,
+      "ev_per_bet_gross": 0.09787545065453308,
+      "ev_per_bet_net": 0.08568946176586618,
+      "total_pnl_gross": 3.621391674217724,
+      "total_pnl_net": 3.1705100853370487,
+      "fees_total": 0.4508815888806736,
+      "sharpe_net": 0.4697043250174892,
+      "max_drawdown_net": -0.32187097861756603,
+      "ci95_net_lo": -0.05185473351255364,
+      "ci95_net_hi": 0.11778310733083083,
+      "ci95_gross_lo": -0.03734385110522209,
+      "ci95_gross_hi": 0.12942662106514258,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.12608365295614227,
+          "pnl_gross": -0.09761385428827882,
+          "ev_per_bet_net": -0.06304182647807113,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 5,
+          "pnl_net": -0.23689948163173316,
+          "pnl_gross": -0.16379310344827586,
+          "ev_per_bet_net": -0.047379896326346635,
+          "win_rate": 0.2
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 3.056689348491355,
+          "pnl_gross": 3.350065999811181,
+          "ev_per_bet_net": 0.11756497494197518,
+          "win_rate": 0.6923076923076923
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 0.4768038714335694,
+          "pnl_gross": 0.5327326321430965,
+          "ev_per_bet_net": 0.11920096785839235,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.08|flat_unit": {
+      "n_bets": 34,
+      "ev_per_bet_gross": 0.27632058823529415,
+      "ev_per_bet_net": 0.22043823529411763,
+      "total_pnl_gross": 9.394900000000002,
+      "total_pnl_net": 7.4948999999999995,
+      "fees_total": 1.9000000000000001,
+      "sharpe_net": 0.39432975112974866,
+      "max_drawdown_net": -1.9520000000000006,
+      "ci95_net_lo": -0.34166666666666673,
+      "ci95_net_hi": 0.34088928571428573,
+      "ci95_gross_lo": -0.27166666666666667,
+      "ci95_gross_hi": 0.39374642857142855,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.85,
+          "pnl_gross": -0.7100000000000001,
+          "ev_per_bet_net": -0.425,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -1.2000000000000002,
+          "pnl_gross": -0.92,
+          "ev_per_bet_net": -0.30000000000000004,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 24,
+          "pnl_net": 8.0199,
+          "pnl_gross": 9.2499,
+          "ev_per_bet_net": 0.3341625,
+          "win_rate": 0.7083333333333334
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 1.5250000000000001,
+          "pnl_gross": 1.7750000000000001,
+          "ev_per_bet_net": 0.38125000000000003,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.08|fractional_kelly_capped": {
+      "n_bets": 34,
+      "ev_per_bet_gross": 0.10086297282609862,
+      "ev_per_bet_net": 0.08841326668737788,
+      "total_pnl_gross": 3.429341076087353,
+      "total_pnl_net": 3.006051067370848,
+      "fees_total": 0.4232900087165049,
+      "sharpe_net": 0.4706623961111419,
+      "max_drawdown_net": -0.35204339241066956,
+      "ci95_net_lo": -0.06552592473016315,
+      "ci95_net_hi": 0.12140023627685095,
+      "ci95_gross_lo": -0.049602309048046474,
+      "ci95_gross_hi": 0.13310553322770113,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": -0.12608365295614227,
+          "pnl_gross": -0.09761385428827882,
+          "ev_per_bet_net": -0.06304182647807113,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -0.2670718954248366,
+          "pnl_gross": -0.2,
+          "ev_per_bet_net": -0.06676797385620915,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 24,
+          "pnl_net": 2.9224027443182576,
+          "pnl_gross": 3.1942222982325355,
+          "ev_per_bet_net": 0.12176678101326073,
+          "win_rate": 0.7083333333333334
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 0.4768038714335694,
+          "pnl_gross": 0.5327326321430965,
+          "ev_per_bet_net": 0.11920096785839235,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.1|flat_unit": {
+      "n_bets": 32,
+      "ev_per_bet_gross": 0.27046562500000004,
+      "ev_per_bet_net": 0.215465625,
+      "total_pnl_gross": 8.654900000000001,
+      "total_pnl_net": 6.8949,
+      "fees_total": 1.76,
+      "sharpe_net": 0.38403463756287004,
+      "max_drawdown_net": -1.322,
+      "ci95_net_lo": -0.366,
+      "ci95_net_hi": 0.32314444444444446,
+      "ci95_gross_lo": -0.29600000000000004,
+      "ci95_gross_hi": 0.3753666666666667,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": -0.63,
+          "pnl_gross": -0.56,
+          "ev_per_bet_net": -0.63,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -1.2000000000000002,
+          "pnl_gross": -0.92,
+          "ev_per_bet_net": -0.30000000000000004,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 23,
+          "pnl_net": 7.1998999999999995,
+          "pnl_gross": 8.3599,
+          "ev_per_bet_net": 0.3130391304347826,
+          "win_rate": 0.6956521739130435
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 1.5250000000000001,
+          "pnl_gross": 1.7750000000000001,
+          "ev_per_bet_net": 0.38125000000000003,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|logit_walkforward|thr0.1|fractional_kelly_capped": {
+      "n_bets": 32,
+      "ev_per_bet_gross": 0.09754450394567786,
+      "ev_per_bet_net": 0.08588490666143224,
+      "total_pnl_gross": 3.1214241262616915,
+      "total_pnl_net": 2.7483170131658317,
+      "fees_total": 0.37310711309585964,
+      "sharpe_net": 0.4597032070231603,
+      "max_drawdown_net": -0.2957933924106695,
+      "ci95_net_lo": -0.06466437908496733,
+      "ci95_net_hi": 0.11376440402187661,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.1248675602319145,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": -0.05625,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.05625,
+          "win_rate": 0.0
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -0.2670718954248366,
+          "pnl_gross": -0.2,
+          "ev_per_bet_net": -0.06676797385620915,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 23,
+          "pnl_net": 2.594835037157099,
+          "pnl_gross": 2.8386914941185952,
+          "ev_per_bet_net": 0.1128189146590043,
+          "win_rate": 0.6956521739130435
+        },
+        "2024": {
+          "n": 4,
+          "pnl_net": 0.4768038714335694,
+          "pnl_gross": 0.5327326321430965,
+          "ev_per_bet_net": 0.11920096785839235,
+          "win_rate": 0.75
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.0|flat_unit": {
+      "n_bets": 16,
+      "ev_per_bet_gross": 0.50999375,
+      "ev_per_bet_net": 0.45874375,
+      "total_pnl_gross": 8.1599,
+      "total_pnl_net": 7.3399,
+      "fees_total": 0.82,
+      "sharpe_net": 0.9214033402008355,
+      "max_drawdown_net": -0.5449999999999999,
+      "ci95_net_lo": -0.545,
+      "ci95_net_hi": 0.5256599999999999,
+      "ci95_gross_lo": -0.505,
+      "ci95_gross_hi": 0.5776600000000001,
+      "per_cycle": {
+        "2022": {
+          "n": 15,
+          "pnl_net": 7.884900000000001,
+          "pnl_gross": 8.6649,
+          "ev_per_bet_net": 0.52566,
+          "win_rate": 0.8
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.545,
+          "pnl_gross": -0.505,
+          "ev_per_bet_net": -0.545,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.0|fractional_kelly_capped": {
+      "n_bets": 16,
+      "ev_per_bet_gross": 0.16485875951928047,
+      "ev_per_bet_net": 0.15140064570446277,
+      "total_pnl_gross": 2.6377401523084876,
+      "total_pnl_net": 2.4224103312714043,
+      "fees_total": 0.2153298210370831,
+      "sharpe_net": 0.7416283726044571,
+      "max_drawdown_net": -0.07333333333333325,
+      "ci95_net_lo": -0.05396039603960397,
+      "ci95_net_hi": 0.16509138182073388,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.17918267682056582,
+      "per_cycle": {
+        "2022": {
+          "n": 15,
+          "pnl_net": 2.476370727311008,
+          "pnl_gross": 2.6877401523084874,
+          "ev_per_bet_net": 0.16509138182073388,
+          "win_rate": 0.8
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.05396039603960397,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.05396039603960397,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.02|flat_unit": {
+      "n_bets": 13,
+      "ev_per_bet_gross": 0.5644692307692307,
+      "ev_per_bet_net": 0.5106230769230771,
+      "total_pnl_gross": 7.3381,
+      "total_pnl_net": 6.638100000000001,
+      "fees_total": 0.7,
+      "sharpe_net": 1.0354345443070272,
+      "max_drawdown_net": -0.5449999999999999,
+      "ci95_net_lo": -0.545,
+      "ci95_net_hi": 0.5985916666666667,
+      "ci95_gross_lo": -0.505,
+      "ci95_gross_hi": 0.6535916666666667,
+      "per_cycle": {
+        "2022": {
+          "n": 12,
+          "pnl_net": 7.183100000000001,
+          "pnl_gross": 7.8431,
+          "ev_per_bet_net": 0.5985916666666667,
+          "win_rate": 0.8333333333333334
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.545,
+          "pnl_gross": -0.505,
+          "ev_per_bet_net": -0.545,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.02|fractional_kelly_capped": {
+      "n_bets": 13,
+      "ev_per_bet_gross": 0.19970654645978841,
+      "ev_per_bet_net": 0.18364545957144504,
+      "total_pnl_gross": 2.596185103977249,
+      "total_pnl_net": 2.3873909744287856,
+      "fees_total": 0.20879412954846344,
+      "sharpe_net": 0.85687913569746,
+      "max_drawdown_net": -0.07333333333333325,
+      "ci95_net_lo": -0.05396039603960397,
+      "ci95_net_hi": 0.20344594753903245,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.22051542533143742,
+      "per_cycle": {
+        "2022": {
+          "n": 12,
+          "pnl_net": 2.4413513704683893,
+          "pnl_gross": 2.646185103977249,
+          "ev_per_bet_net": 0.20344594753903245,
+          "win_rate": 0.8333333333333334
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.05396039603960397,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.05396039603960397,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.05|flat_unit": {
+      "n_bets": 11,
+      "ev_per_bet_gross": 0.5307363636363637,
+      "ev_per_bet_net": 0.47982727272727277,
+      "total_pnl_gross": 5.8381,
+      "total_pnl_net": 5.2781,
+      "fees_total": 0.5599999999999999,
+      "sharpe_net": 0.8987456962082808,
+      "max_drawdown_net": -0.5449999999999999,
+      "ci95_net_lo": -0.545,
+      "ci95_net_hi": 0.5823099999999999,
+      "ci95_gross_lo": -0.505,
+      "ci95_gross_hi": 0.6343099999999999,
+      "per_cycle": {
+        "2022": {
+          "n": 10,
+          "pnl_net": 5.8231,
+          "pnl_gross": 6.3431,
+          "ev_per_bet_net": 0.58231,
+          "win_rate": 0.8
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.545,
+          "pnl_gross": -0.505,
+          "ev_per_bet_net": -0.545,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.05|fractional_kelly_capped": {
+      "n_bets": 11,
+      "ev_per_bet_gross": 0.2151829479722907,
+      "ev_per_bet_net": 0.19814424819727064,
+      "total_pnl_gross": 2.367012427695198,
+      "total_pnl_net": 2.179586730169977,
+      "fees_total": 0.18742569752522054,
+      "sharpe_net": 0.8558588063482812,
+      "max_drawdown_net": -0.07333333333333325,
+      "ci95_net_lo": -0.05396039603960397,
+      "ci95_net_hi": 0.22335471262095807,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.24170124276951976,
+      "per_cycle": {
+        "2022": {
+          "n": 10,
+          "pnl_net": 2.2335471262095807,
+          "pnl_gross": 2.4170124276951976,
+          "ev_per_bet_net": 0.22335471262095807,
+          "win_rate": 0.8
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.05396039603960397,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.05396039603960397,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.08|flat_unit": {
+      "n_bets": 9,
+      "ev_per_bet_gross": 0.4916222222222222,
+      "ev_per_bet_net": 0.43828888888888884,
+      "total_pnl_gross": 4.4246,
+      "total_pnl_net": 3.9445999999999994,
+      "fees_total": 0.4799999999999999,
+      "sharpe_net": 0.7455632752731423,
+      "max_drawdown_net": -0.5449999999999999,
+      "ci95_net_lo": -0.545,
+      "ci95_net_hi": 0.5611999999999999,
+      "ci95_gross_lo": -0.505,
+      "ci95_gross_hi": 0.6162,
+      "per_cycle": {
+        "2022": {
+          "n": 8,
+          "pnl_net": 4.489599999999999,
+          "pnl_gross": 4.9296,
+          "ev_per_bet_net": 0.5611999999999999,
+          "win_rate": 0.75
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.545,
+          "pnl_gross": -0.505,
+          "ev_per_bet_net": -0.545,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.08|fractional_kelly_capped": {
+      "n_bets": 9,
+      "ev_per_bet_gross": 0.24129494269103136,
+      "ev_per_bet_net": 0.2216969795679658,
+      "total_pnl_gross": 2.171654484219282,
+      "total_pnl_net": 1.9952728161116922,
+      "fees_total": 0.17638166810758976,
+      "sharpe_net": 0.8794283561065714,
+      "max_drawdown_net": -0.07333333333333325,
+      "ci95_net_lo": -0.05396039603960397,
+      "ci95_net_hi": 0.256154151518912,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.27770681052741025,
+      "per_cycle": {
+        "2022": {
+          "n": 8,
+          "pnl_net": 2.049233212151296,
+          "pnl_gross": 2.221654484219282,
+          "ev_per_bet_net": 0.256154151518912,
+          "win_rate": 0.75
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.05396039603960397,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.05396039603960397,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.1|flat_unit": {
+      "n_bets": 7,
+      "ev_per_bet_gross": 0.7285142857142857,
+      "ev_per_bet_net": 0.6756571428571428,
+      "total_pnl_gross": 5.0996,
+      "total_pnl_net": 4.7296,
+      "fees_total": 0.37,
+      "sharpe_net": 1.704009176391166,
+      "max_drawdown_net": -0.2200000000000002,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 7,
+          "pnl_net": 4.7296,
+          "pnl_gross": 5.0996,
+          "ev_per_bet_net": 0.6756571428571428,
+          "win_rate": 0.8571428571428571
+        }
+      }
+    },
+    "H30|consensus_tilt|thr0.1|fractional_kelly_capped": {
+      "n_bets": 7,
+      "ev_per_bet_gross": 0.3245220691741832,
+      "ev_per_bet_net": 0.3028316353493449,
+      "total_pnl_gross": 2.2716544842192823,
+      "total_pnl_net": 2.119821447445414,
+      "fees_total": 0.15183303677386817,
+      "sharpe_net": 1.352263574884498,
+      "max_drawdown_net": -0.07333333333333325,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 7,
+          "pnl_net": 2.119821447445414,
+          "pnl_gross": 2.2716544842192823,
+          "ev_per_bet_net": 0.3028316353493449,
+          "win_rate": 0.8571428571428571
+        }
+      }
+    },
+    "H1|market_null|thr0.0|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.0|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.02|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.02|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.05|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.05|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.08|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.08|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.1|flat_unit": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|market_null|thr0.1|fractional_kelly_capped": {
+      "n_bets": 0,
+      "ev_per_bet_gross": 0.0,
+      "ev_per_bet_net": 0.0,
+      "total_pnl_gross": 0.0,
+      "total_pnl_net": 0.0,
+      "fees_total": 0.0,
+      "sharpe_net": NaN,
+      "max_drawdown_net": 0.0,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "per_cycle": {}
+    },
+    "H1|logit_walkforward|thr0.0|flat_unit": {
+      "n_bets": 43,
+      "ev_per_bet_gross": 0.3419232558139535,
+      "ev_per_bet_net": 0.28448139534883726,
+      "total_pnl_gross": 14.7027,
+      "total_pnl_net": 12.232700000000001,
+      "fees_total": 2.4699999999999993,
+      "sharpe_net": 0.6107847946729321,
+      "max_drawdown_net": -2.6999999999999997,
+      "ci95_net_lo": -0.22666666666666668,
+      "ci95_net_hi": 0.4197852941176471,
+      "ci95_gross_lo": -0.15666666666666668,
+      "ci95_gross_hi": 0.4739029411764706,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": -0.08999999999999986,
+          "pnl_gross": 0.12,
+          "ev_per_bet_net": -0.029999999999999954,
+          "win_rate": 0.3333333333333333
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -1.9499999999999997,
+          "pnl_gross": -1.5299999999999998,
+          "ev_per_bet_net": -0.32499999999999996,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 28,
+          "pnl_net": 11.7177,
+          "pnl_gross": 13.227700000000002,
+          "ev_per_bet_net": 0.41848928571428573,
+          "win_rate": 0.8214285714285714
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.555,
+          "pnl_gross": 2.8850000000000002,
+          "ev_per_bet_net": 0.42583333333333334,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.0|fractional_kelly_capped": {
+      "n_bets": 43,
+      "ev_per_bet_gross": 0.1448326684493498,
+      "ev_per_bet_net": 0.12848832098915494,
+      "total_pnl_gross": 6.227804743322041,
+      "total_pnl_net": 5.524997802533663,
+      "fees_total": 0.7028069407883781,
+      "sharpe_net": 0.35057008027414494,
+      "max_drawdown_net": -0.4698947984972881,
+      "ci95_net_lo": -0.037627618387555836,
+      "ci95_net_hi": 0.18018235495292403,
+      "ci95_gross_lo": -0.02276773668654781,
+      "ci95_gross_hi": 0.19790394375646272,
+      "per_cycle": {
+        "2019": {
+          "n": 3,
+          "pnl_net": 0.022395206432657667,
+          "pnl_gross": 0.05838310700171277,
+          "ev_per_bet_net": 0.007465068810885889,
+          "win_rate": 0.3333333333333333
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.36104377192066023,
+          "pnl_gross": -0.263292737180643,
+          "ev_per_bet_net": -0.06017396198677671,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 28,
+          "pnl_net": 5.217823224823911,
+          "pnl_gross": 5.719753333270183,
+          "ev_per_bet_net": 0.1863508294579968,
+          "win_rate": 0.8214285714285714
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.6458231431977545,
+          "pnl_gross": 0.7129610402307893,
+          "ev_per_bet_net": 0.10763719053295907,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.02|flat_unit": {
+      "n_bets": 41,
+      "ev_per_bet_gross": 0.35591951219512197,
+      "ev_per_bet_net": 0.29909024390243905,
+      "total_pnl_gross": 14.5927,
+      "total_pnl_net": 12.2627,
+      "fees_total": 2.3299999999999996,
+      "sharpe_net": 0.6529511603943206,
+      "max_drawdown_net": -2.17,
+      "ci95_net_lo": -0.18874999999999997,
+      "ci95_net_hi": 0.4173545454545455,
+      "ci95_gross_lo": -0.11875,
+      "ci95_gross_hi": 0.4709909090909091,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": 0.44000000000000006,
+          "pnl_gross": 0.58,
+          "ev_per_bet_net": 0.22000000000000003,
+          "win_rate": 0.5
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -1.9499999999999997,
+          "pnl_gross": -1.5299999999999998,
+          "ev_per_bet_net": -0.32499999999999996,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 11.2177,
+          "pnl_gross": 12.657700000000002,
+          "ev_per_bet_net": 0.4154703703703704,
+          "win_rate": 0.8148148148148148
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.555,
+          "pnl_gross": 2.8850000000000002,
+          "ev_per_bet_net": 0.42583333333333334,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.02|fractional_kelly_capped": {
+      "n_bets": 41,
+      "ev_per_bet_gross": 0.15182219632073907,
+      "ev_per_bet_net": 0.1349631470023556,
+      "total_pnl_gross": 6.224710049150302,
+      "total_pnl_net": 5.5334890270965795,
+      "fees_total": 0.6912210220537212,
+      "sharpe_net": 0.3606617923640812,
+      "max_drawdown_net": -0.42294205375431565,
+      "ci95_net_lo": -0.03646197759312876,
+      "ci95_net_hi": 0.18602193398999214,
+      "ci95_gross_lo": -0.02051977391817588,
+      "ci95_gross_hi": 0.20391589242558095,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": 0.06934795117563008,
+          "pnl_gross": 0.09913454583523601,
+          "ev_per_bet_net": 0.03467397558781504,
+          "win_rate": 0.5
+        },
+        "2020": {
+          "n": 6,
+          "pnl_net": -0.36104377192066023,
+          "pnl_gross": -0.263292737180643,
+          "ev_per_bet_net": -0.06017396198677671,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 5.1793617046438545,
+          "pnl_gross": 5.675907200264919,
+          "ev_per_bet_net": 0.19182821128310573,
+          "win_rate": 0.8148148148148148
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.6458231431977545,
+          "pnl_gross": 0.7129610402307893,
+          "ev_per_bet_net": 0.10763719053295907,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.05|flat_unit": {
+      "n_bets": 39,
+      "ev_per_bet_gross": 0.3877615384615385,
+      "ev_per_bet_net": 0.33160769230769244,
+      "total_pnl_gross": 15.122700000000002,
+      "total_pnl_net": 12.932700000000004,
+      "fees_total": 2.1899999999999995,
+      "sharpe_net": 0.7446344527433494,
+      "max_drawdown_net": -1.5,
+      "ci95_net_lo": -0.13999999999999999,
+      "ci95_net_hi": 0.4173545454545455,
+      "ci95_gross_lo": -0.07,
+      "ci95_gross_hi": 0.4709909090909091,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": 0.44000000000000006,
+          "pnl_gross": 0.58,
+          "ev_per_bet_net": 0.22000000000000003,
+          "win_rate": 0.5
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -1.2799999999999998,
+          "pnl_gross": -1.0,
+          "ev_per_bet_net": -0.31999999999999995,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 11.2177,
+          "pnl_gross": 12.657700000000002,
+          "ev_per_bet_net": 0.4154703703703704,
+          "win_rate": 0.8148148148148148
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.555,
+          "pnl_gross": 2.8850000000000002,
+          "ev_per_bet_net": 0.42583333333333334,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.05|fractional_kelly_capped": {
+      "n_bets": 39,
+      "ev_per_bet_gross": 0.1614267178322688,
+      "ev_per_bet_net": 0.14422334943626097,
+      "total_pnl_gross": 6.2956419954584835,
+      "total_pnl_net": 5.624710628014178,
+      "fees_total": 0.6709313674443037,
+      "sharpe_net": 0.3779696501999017,
+      "max_drawdown_net": -0.33172045283671786,
+      "ci95_net_lo": -0.033412369971238726,
+      "ci95_net_hi": 0.18602193398999214,
+      "ci95_gross_lo": -0.01553770750620446,
+      "ci95_gross_hi": 0.20391589242558095,
+      "per_cycle": {
+        "2019": {
+          "n": 2,
+          "pnl_net": 0.06934795117563008,
+          "pnl_gross": 0.09913454583523601,
+          "ev_per_bet_net": 0.03467397558781504,
+          "win_rate": 0.5
+        },
+        "2020": {
+          "n": 4,
+          "pnl_net": -0.26982217100306244,
+          "pnl_gross": -0.19236079087246277,
+          "ev_per_bet_net": -0.06745554275076561,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 27,
+          "pnl_net": 5.1793617046438545,
+          "pnl_gross": 5.675907200264919,
+          "ev_per_bet_net": 0.19182821128310573,
+          "win_rate": 0.8148148148148148
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.6458231431977545,
+          "pnl_gross": 0.7129610402307893,
+          "ev_per_bet_net": 0.10763719053295907,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.08|flat_unit": {
+      "n_bets": 36,
+      "ev_per_bet_gross": 0.4131305555555556,
+      "ev_per_bet_net": 0.3581305555555556,
+      "total_pnl_gross": 14.872700000000002,
+      "total_pnl_net": 12.892700000000003,
+      "fees_total": 1.9800000000000002,
+      "sharpe_net": 0.8151724826850948,
+      "max_drawdown_net": -0.98,
+      "ci95_net_lo": -0.08000000000000002,
+      "ci95_net_hi": 0.45928571428571435,
+      "ci95_gross_lo": -0.009999999999999995,
+      "ci95_gross_hi": 0.5164285714285713,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.66,
+          "pnl_gross": 0.73,
+          "ev_per_bet_net": 0.66,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 3,
+          "pnl_net": -0.98,
+          "pnl_gross": -0.77,
+          "ev_per_bet_net": -0.32666666666666666,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 10.657700000000002,
+          "pnl_gross": 12.0277,
+          "ev_per_bet_net": 0.40991153846153855,
+          "win_rate": 0.8076923076923077
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 2.555,
+          "pnl_gross": 2.8850000000000002,
+          "ev_per_bet_net": 0.42583333333333334,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.08|fractional_kelly_capped": {
+      "n_bets": 36,
+      "ev_per_bet_gross": 0.1746921747373822,
+      "ev_per_bet_net": 0.15714340080196987,
+      "total_pnl_gross": 6.288918290545759,
+      "total_pnl_net": 5.657162428870915,
+      "fees_total": 0.631755861674843,
+      "sharpe_net": 0.3984694087707577,
+      "max_drawdown_net": -0.2235929763043047,
+      "ci95_net_lo": -0.0230866858237548,
+      "ci95_net_hi": 0.19355215745149637,
+      "ci95_gross_lo": -0.0037037037037037056,
+      "ci95_gross_hi": 0.21207249075240625,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.12222222222222222,
+          "pnl_gross": 0.13518518518518519,
+          "ev_per_bet_net": 0.12222222222222222,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 3,
+          "pnl_net": -0.21456896551724142,
+          "pnl_gross": -0.15000000000000002,
+          "ev_per_bet_net": -0.07152298850574713,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 26,
+          "pnl_net": 5.10368602896818,
+          "pnl_gross": 5.5907720651297845,
+          "ev_per_bet_net": 0.19629561649877614,
+          "win_rate": 0.8076923076923077
+        },
+        "2024": {
+          "n": 6,
+          "pnl_net": 0.6458231431977545,
+          "pnl_gross": 0.7129610402307893,
+          "ev_per_bet_net": 0.10763719053295907,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.1|flat_unit": {
+      "n_bets": 33,
+      "ev_per_bet_gross": 0.4259727272727273,
+      "ev_per_bet_net": 0.3705181818181818,
+      "total_pnl_gross": 14.0571,
+      "total_pnl_net": 12.2271,
+      "fees_total": 1.8299999999999998,
+      "sharpe_net": 0.8157127916488541,
+      "max_drawdown_net": -0.98,
+      "ci95_net_lo": -0.08000000000000002,
+      "ci95_net_hi": 0.4608185185185185,
+      "ci95_gross_lo": -0.009999999999999995,
+      "ci95_gross_hi": 0.5163740740740742,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.66,
+          "pnl_gross": 0.73,
+          "ev_per_bet_net": 0.66,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 3,
+          "pnl_net": -0.98,
+          "pnl_gross": -0.77,
+          "ev_per_bet_net": -0.32666666666666666,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 24,
+          "pnl_net": 10.4621,
+          "pnl_gross": 11.7521,
+          "ev_per_bet_net": 0.4359208333333333,
+          "win_rate": 0.7916666666666666
+        },
+        "2024": {
+          "n": 5,
+          "pnl_net": 2.085,
+          "pnl_gross": 2.345,
+          "ev_per_bet_net": 0.417,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H1|logit_walkforward|thr0.1|fractional_kelly_capped": {
+      "n_bets": 33,
+      "ev_per_bet_gross": 0.18831031114218755,
+      "ev_per_bet_net": 0.16953734534838502,
+      "total_pnl_gross": 6.214240267692189,
+      "total_pnl_net": 5.594732396496705,
+      "fees_total": 0.6195078711954828,
+      "sharpe_net": 0.4134289874676575,
+      "max_drawdown_net": -0.2235929763043047,
+      "ci95_net_lo": -0.0230866858237548,
+      "ci95_net_hi": 0.20858260701351725,
+      "ci95_gross_lo": -0.0037037037037037056,
+      "ci95_gross_hi": 0.22839899518541248,
+      "per_cycle": {
+        "2019": {
+          "n": 1,
+          "pnl_net": 0.12222222222222222,
+          "pnl_gross": 0.13518518518518519,
+          "ev_per_bet_net": 0.12222222222222222,
+          "win_rate": 1.0
+        },
+        "2020": {
+          "n": 3,
+          "pnl_net": -0.21456896551724142,
+          "pnl_gross": -0.15000000000000002,
+          "ev_per_bet_net": -0.07152298850574713,
+          "win_rate": 0.0
+        },
+        "2022": {
+          "n": 24,
+          "pnl_net": 5.092342953115709,
+          "pnl_gross": 5.574789694450127,
+          "ev_per_bet_net": 0.21218095637982123,
+          "win_rate": 0.7916666666666666
+        },
+        "2024": {
+          "n": 5,
+          "pnl_net": 0.5947361866760154,
+          "pnl_gross": 0.6542653880568763,
+          "ev_per_bet_net": 0.11894723733520307,
+          "win_rate": 0.8
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.0|flat_unit": {
+      "n_bets": 16,
+      "ev_per_bet_gross": 0.39308125,
+      "ev_per_bet_net": 0.34183125000000003,
+      "total_pnl_gross": 6.2893,
+      "total_pnl_net": 5.4693000000000005,
+      "fees_total": 0.82,
+      "sharpe_net": 0.6177959986463332,
+      "max_drawdown_net": -0.6612999999999998,
+      "ci95_net_lo": -0.595,
+      "ci95_net_hi": 0.4042866666666667,
+      "ci95_gross_lo": -0.5549999999999999,
+      "ci95_gross_hi": 0.4562866666666667,
+      "per_cycle": {
+        "2022": {
+          "n": 15,
+          "pnl_net": 6.064299999999999,
+          "pnl_gross": 6.844299999999999,
+          "ev_per_bet_net": 0.4042866666666666,
+          "win_rate": 0.6666666666666666
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.595,
+          "pnl_gross": -0.5549999999999999,
+          "ev_per_bet_net": -0.595,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.0|fractional_kelly_capped": {
+      "n_bets": 16,
+      "ev_per_bet_gross": 0.2832267124639529,
+      "ev_per_bet_net": 0.26054253895366425,
+      "total_pnl_gross": 4.531627399423247,
+      "total_pnl_net": 4.168680623258628,
+      "fees_total": 0.3629467761646182,
+      "sharpe_net": 0.45922635330273465,
+      "max_drawdown_net": -0.17964923098002927,
+      "ci95_net_lo": -0.053603603603603604,
+      "ci95_net_hi": 0.2814856151241488,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.30544182662821645,
+      "per_cycle": {
+        "2022": {
+          "n": 15,
+          "pnl_net": 4.222284226862231,
+          "pnl_gross": 4.581627399423247,
+          "ev_per_bet_net": 0.28148561512414877,
+          "win_rate": 0.6666666666666666
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.053603603603603604,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.053603603603603604,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.02|flat_unit": {
+      "n_bets": 15,
+      "ev_per_bet_gross": 0.37595333333333336,
+      "ev_per_bet_net": 0.3259533333333333,
+      "total_pnl_gross": 5.6393,
+      "total_pnl_net": 4.8892999999999995,
+      "fees_total": 0.75,
+      "sharpe_net": 0.5729110849019268,
+      "max_drawdown_net": -0.6612999999999998,
+      "ci95_net_lo": -0.595,
+      "ci95_net_hi": 0.3917357142857143,
+      "ci95_gross_lo": -0.5549999999999999,
+      "ci95_gross_hi": 0.44245,
+      "per_cycle": {
+        "2022": {
+          "n": 14,
+          "pnl_net": 5.484299999999999,
+          "pnl_gross": 6.1943,
+          "ev_per_bet_net": 0.39173571428571424,
+          "win_rate": 0.6428571428571429
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.595,
+          "pnl_gross": -0.5549999999999999,
+          "ev_per_bet_net": -0.595,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.02|fractional_kelly_capped": {
+      "n_bets": 15,
+      "ev_per_bet_gross": 0.29804539805678787,
+      "ev_per_bet_net": 0.2742865104150441,
+      "total_pnl_gross": 4.470680970851818,
+      "total_pnl_net": 4.114297656225661,
+      "fees_total": 0.3563833146261567,
+      "sharpe_net": 0.46926647399743054,
+      "max_drawdown_net": -0.17964923098002927,
+      "ci95_net_lo": -0.053603603603603604,
+      "ci95_net_hi": 0.29770723284494743,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.32290578363227274,
+      "per_cycle": {
+        "2022": {
+          "n": 14,
+          "pnl_net": 4.167901259829264,
+          "pnl_gross": 4.520680970851818,
+          "ev_per_bet_net": 0.29770723284494743,
+          "win_rate": 0.6428571428571429
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.053603603603603604,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.053603603603603604,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.05|flat_unit": {
+      "n_bets": 10,
+      "ev_per_bet_gross": 0.43715000000000004,
+      "ev_per_bet_net": 0.38815,
+      "total_pnl_gross": 4.3715,
+      "total_pnl_net": 3.8815,
+      "fees_total": 0.48999999999999994,
+      "sharpe_net": 0.6512868452202151,
+      "max_drawdown_net": -0.6612999999999998,
+      "ci95_net_lo": -0.595,
+      "ci95_net_hi": 0.49738888888888894,
+      "ci95_gross_lo": -0.5549999999999999,
+      "ci95_gross_hi": 0.5473888888888889,
+      "per_cycle": {
+        "2022": {
+          "n": 9,
+          "pnl_net": 4.4765,
+          "pnl_gross": 4.9265,
+          "ev_per_bet_net": 0.4973888888888889,
+          "win_rate": 0.6666666666666666
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.595,
+          "pnl_gross": -0.5549999999999999,
+          "ev_per_bet_net": -0.595,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.05|fractional_kelly_capped": {
+      "n_bets": 10,
+      "ev_per_bet_gross": 0.4293349120935769,
+      "ev_per_bet_net": 0.3963202639192449,
+      "total_pnl_gross": 4.293349120935769,
+      "total_pnl_net": 3.963202639192449,
+      "fees_total": 0.33014648174331934,
+      "sharpe_net": 0.5717078089870068,
+      "max_drawdown_net": -0.17964923098002927,
+      "ci95_net_lo": -0.053603603603603604,
+      "ci95_net_hi": 0.44631180475511695,
+      "ci95_gross_lo": -0.05,
+      "ci95_gross_hi": 0.482594346770641,
+      "per_cycle": {
+        "2022": {
+          "n": 9,
+          "pnl_net": 4.0168062427960525,
+          "pnl_gross": 4.343349120935769,
+          "ev_per_bet_net": 0.44631180475511695,
+          "win_rate": 0.6666666666666666
+        },
+        "2024": {
+          "n": 1,
+          "pnl_net": -0.053603603603603604,
+          "pnl_gross": -0.05,
+          "ev_per_bet_net": -0.053603603603603604,
+          "win_rate": 0.0
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.08|flat_unit": {
+      "n_bets": 7,
+      "ev_per_bet_gross": 0.6221714285714286,
+      "ev_per_bet_net": 0.5693142857142857,
+      "total_pnl_gross": 4.3552,
+      "total_pnl_net": 3.9852,
+      "fees_total": 0.36999999999999994,
+      "sharpe_net": 1.1725595453879267,
+      "max_drawdown_net": -0.20000000000000018,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 7,
+          "pnl_net": 3.9852,
+          "pnl_gross": 4.3552,
+          "ev_per_bet_net": 0.5693142857142857,
+          "win_rate": 0.7142857142857143
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.08|fractional_kelly_capped": {
+      "n_bets": 7,
+      "ev_per_bet_gross": 0.6028841379883206,
+      "ev_per_bet_net": 0.5581125384707156,
+      "total_pnl_gross": 4.220188965918244,
+      "total_pnl_net": 3.9067877692950095,
+      "fees_total": 0.3134011966232353,
+      "sharpe_net": 0.7117585155232901,
+      "max_drawdown_net": -0.12604562737642588,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 7,
+          "pnl_net": 3.9067877692950095,
+          "pnl_gross": 4.220188965918244,
+          "ev_per_bet_net": 0.5581125384707156,
+          "win_rate": 0.7142857142857143
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.1|flat_unit": {
+      "n_bets": 6,
+      "ev_per_bet_gross": 0.7475333333333333,
+      "ev_per_bet_net": 0.6975333333333333,
+      "total_pnl_gross": 4.4852,
+      "total_pnl_net": 4.1852,
+      "fees_total": 0.3,
+      "sharpe_net": 1.8331297288298791,
+      "max_drawdown_net": -0.06630000000000003,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 6,
+          "pnl_net": 4.1852,
+          "pnl_gross": 4.4852,
+          "ev_per_bet_net": 0.6975333333333333,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    },
+    "H1|consensus_tilt|thr0.1|fractional_kelly_capped": {
+      "n_bets": 6,
+      "ev_per_bet_gross": 0.7112539560055313,
+      "ev_per_bet_net": 0.6632684154247945,
+      "total_pnl_gross": 4.267523736033188,
+      "total_pnl_net": 3.979610492548767,
+      "fees_total": 0.2879132434844201,
+      "sharpe_net": 0.8258976521571151,
+      "max_drawdown_net": -0.12604562737642588,
+      "ci95_net_lo": NaN,
+      "ci95_net_hi": NaN,
+      "ci95_gross_lo": NaN,
+      "ci95_gross_hi": NaN,
+      "per_cycle": {
+        "2022": {
+          "n": 6,
+          "pnl_net": 3.979610492548767,
+          "pnl_gross": 4.267523736033188,
+          "ev_per_bet_net": 0.6632684154247945,
+          "win_rate": 0.8333333333333334
+        }
+      }
+    }
+  },
+  "fees_applied": {
+    "polymarket": {
+      "effective_taker_plus_gas_pct": 0.02,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.03
+    },
+    "predictit": {
+      "profit_fee_pct": 0.05,
+      "withdrawal_fee_pct": 0.1,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.06
+    },
+    "kalshi": {
+      "taker_fee_pct": 0.01,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.02
+    },
+    "manifold": {
+      "excluded_from_real_ev": true
+    }
+  },
+  "pnl_convention": "bounded per-share: buy 1 share at cost=entry_price in [0,1]; pays $1 win / $0 loss; PnL/bet in [-entry, 1-entry]. Fees = fee_roundtrip+slippage as fraction of $1 notional per share. NO odds-leverage inflation.",
+  "data_integrity_diagnostic": {
+    "T-7": {
+      "corr_price_label": -0.17196744621757667,
+      "brier_raw_price": 0.40043379273972607,
+      "acc_price_gt_half": 0.410958904109589,
+      "n": 73
+    },
+    "T-30": {
+      "corr_price_label": -0.2039297018739637,
+      "brier_raw_price": 0.4034255936986302,
+      "acc_price_gt_half": 0.410958904109589,
+      "n": 73
+    },
+    "T-1": {
+      "corr_price_label": -0.14088958032935797,
+      "brier_raw_price": 0.3885930039726027,
+      "acc_price_gt_half": 0.4794520547945205,
+      "n": 73
+    }
+  },
+  "price_label_sign_corrupted": true,
+  "corruption_note": "corr(decision_price, contract_label) is <= ~0 at every horizon and a naive price>0.5 rule scores <50% accuracy. A FAITHFUL market would show corr ~+0.7..+0.9 / acc ~85%+. The recorded decision_price therefore does NOT face the same contract whose YES is labeled. Any model (incl. logit_walkforward) that uses decision_price as a feature can manufacture apparent EV by UNDOING this broken sign -> the positive net EV below is a LEAKAGE/DATA-INTEGRITY ARTIFACT, not tradeable forecasting alpha.",
+  "raw_verdict_per_frozen_rule": "NO EDGE / INSUFFICIENT EVIDENCE (CI lower bound <= 0)",
+  "verdict": "NO TRUSTWORTHY EV. NO EDGE / INSUFFICIENT EVIDENCE (CI lower bound <= 0) -- BUT decision_price->contract_label sign is corrupted (see data_integrity_diagnostic), so the model's positive net EV is a leakage artifact, NOT real alpha. Primary frozen decision rule ALSO does not clear (CI lower bound <= 0)."
+}

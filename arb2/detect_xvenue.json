@@ -1,0 +1,1399 @@
+{
+  "detector": "CROSS-VENUE arb (edge class A)",
+  "groupsFile": ".\\arb2\\data\\market_groups.parquet",
+  "venues_real_money": [
+    "polymarket",
+    "predictit",
+    "kalshi"
+  ],
+  "manifold_excluded": true,
+  "fee_model": {
+    "polymarket": 0.02,
+    "predictit": 0.15,
+    "kalshi": 0.01
+  },
+  "simultaneity_windows_min": [
+    15,
+    60,
+    240,
+    1440
+  ],
+  "headline_window_min": 15,
+  "direction_normalization": "compare p_win = P(canonical winner_party wins) on both venues; same outcome side; complement bought on expensive venue for market-neutral lock",
+  "integrity": {
+    "pairs_total": 8454,
+    "pre_resolution_fail": 0,
+    "no_general_contract": 1,
+    "direction_mismatch": 0,
+    "races_with_both_venues": 14
+  },
+  "races_evaluated": 14,
+  "races_total": 18,
+  "summary_by_window": {
+    "window_15min": {
+      "simultaneous_pairs": 33,
+      "gross_positive_opps": 33,
+      "net_positive_opps": 0,
+      "max_gross_edge": 0.31110000000000004,
+      "max_net_edge": null
+    },
+    "window_60min": {
+      "simultaneous_pairs": 134,
+      "gross_positive_opps": 134,
+      "net_positive_opps": 1,
+      "max_gross_edge": 0.31110000000000004,
+      "max_net_edge": 0.04053400000000004
+    },
+    "window_240min": {
+      "simultaneous_pairs": 557,
+      "gross_positive_opps": 557,
+      "net_positive_opps": 3,
+      "max_gross_edge": 0.7303,
+      "max_net_edge": 0.44285199999999997
+    },
+    "window_1440min": {
+      "simultaneous_pairs": 2758,
+      "gross_positive_opps": 2749,
+      "net_positive_opps": 19,
+      "max_gross_edge": 0.7614,
+      "max_net_edge": 0.6066460000000001
+    }
+  },
+  "by_cycle_headline": {
+    "2022": {
+      "pairs": 3,
+      "gross_pos": 3,
+      "net_pos": 0,
+      "max_gross": 0.31110000000000004,
+      "max_net": null
+    },
+    "2024": {
+      "pairs": 30,
+      "gross_pos": 30,
+      "net_pos": 0,
+      "max_gross": 0.05499999999999999,
+      "max_net": null
+    }
+  },
+  "by_venue_pair_headline": {
+    "polymarket+predictit": {
+      "pairs": 33,
+      "gross_pos": 33,
+      "net_pos": 0,
+      "max_gross": 0.31110000000000004,
+      "max_net": null
+    }
+  },
+  "per_race": {
+    "XVENUE:race28": {
+      "office": "senate_control",
+      "state": "US",
+      "cycle": 2022,
+      "status": "single_venue_after_filter",
+      "venues": [
+        "predictit"
+      ]
+    },
+    "XVENUE:race29": {
+      "office": "senate",
+      "state": "PA",
+      "cycle": 2022,
+      "status": "single_venue_after_filter",
+      "venues": [
+        "predictit"
+      ]
+    },
+    "XVENUE:race30": {
+      "office": "senate",
+      "state": "GA",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.2926,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 5,
+            "n_gross_pos": 5,
+            "n_net_pos": 0,
+            "max_gross": 0.02200000000000002,
+            "mean_gross": 0.009139999999999971,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 15,
+            "n_gross_pos": 15,
+            "n_net_pos": 0,
+            "max_gross": 0.2225999999999999,
+            "mean_gross": 0.05217333333333332,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 104,
+            "n_gross_pos": 104,
+            "n_net_pos": 0,
+            "max_gross": 0.26350000000000007,
+            "mean_gross": 0.05659759615384616,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race31": {
+      "office": "senate",
+      "state": "AZ",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.3905,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 3,
+            "n_gross_pos": 3,
+            "n_net_pos": 0,
+            "max_gross": 0.31110000000000004,
+            "mean_gross": 0.1145,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 4,
+            "n_gross_pos": 4,
+            "n_net_pos": 0,
+            "max_gross": 0.31110000000000004,
+            "mean_gross": 0.130775,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 11,
+            "n_gross_pos": 11,
+            "n_net_pos": 0,
+            "max_gross": 0.31110000000000004,
+            "mean_gross": 0.09927272727272726,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 77,
+            "n_gross_pos": 77,
+            "n_net_pos": 0,
+            "max_gross": 0.38,
+            "mean_gross": 0.09479805194805194,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race32": {
+      "office": "senate",
+      "state": "NV",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.3896,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.030200000000000005,
+            "mean_gross": 0.030200000000000005,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 36,
+            "n_gross_pos": 36,
+            "n_net_pos": 0,
+            "max_gross": 0.21519999999999995,
+            "mean_gross": 0.05654444444444446,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race33": {
+      "office": "senate",
+      "state": "NH",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.6831,
+      "best_net": 0.644,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 1,
+            "max_gross": 0.11670000000000003,
+            "mean_gross": 0.11670000000000003,
+            "max_net": 0.04053400000000004,
+            "max_net_rob": 0.04053400000000004,
+            "mean_net": 0.04053400000000004
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 4,
+            "n_gross_pos": 4,
+            "n_net_pos": 3,
+            "max_gross": 0.4901,
+            "mean_gross": 0.275475,
+            "max_net": 0.44285199999999997,
+            "max_net_rob": 0.442444,
+            "mean_net": 0.30861
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 23,
+            "n_gross_pos": 23,
+            "n_net_pos": 10,
+            "max_gross": 0.6373000000000001,
+            "mean_gross": 0.18146521739130436,
+            "max_net": 0.6066460000000001,
+            "max_net_rob": 0.6066460000000001,
+            "mean_net": 0.345821
+          }
+        ]
+      }
+    },
+    "XVENUE:race34": {
+      "office": "senate",
+      "state": "OH",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.6894,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.0046000000000000485,
+            "mean_gross": 0.0046000000000000485,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 11,
+            "n_gross_pos": 11,
+            "n_net_pos": 0,
+            "max_gross": 0.45109999999999995,
+            "mean_gross": 0.0864318181818182,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 57,
+            "n_gross_pos": 57,
+            "n_net_pos": 0,
+            "max_gross": 0.6884,
+            "mean_gross": 0.09499385964912281,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race35": {
+      "office": "senate",
+      "state": "NC",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.6676,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.01739999999999997,
+            "mean_gross": 0.01739999999999997,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 18,
+            "n_gross_pos": 18,
+            "n_net_pos": 0,
+            "max_gross": 0.398,
+            "mean_gross": 0.11012222222222222,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race36": {
+      "office": "senate",
+      "state": "WI",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.6372,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 5,
+            "n_gross_pos": 5,
+            "n_net_pos": 0,
+            "max_gross": 0.08530000000000004,
+            "mean_gross": 0.04039999999999999,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 34,
+            "n_gross_pos": 34,
+            "n_net_pos": 0,
+            "max_gross": 0.4981,
+            "mean_gross": 0.0976029411764706,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race37": {
+      "office": "senate",
+      "state": "FL",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.8703,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 7,
+            "n_gross_pos": 7,
+            "n_net_pos": 0,
+            "max_gross": 0.7217,
+            "mean_gross": 0.5188,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race39": {
+      "office": "governor",
+      "state": "MI",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.7878,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.03749999999999998,
+            "mean_gross": 0.03749999999999998,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 5,
+            "n_gross_pos": 5,
+            "n_net_pos": 0,
+            "max_gross": 0.09040000000000004,
+            "mean_gross": 0.06540000000000004,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 28,
+            "n_gross_pos": 28,
+            "n_net_pos": 0,
+            "max_gross": 0.7614,
+            "mean_gross": 0.2742035714285715,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race40": {
+      "office": "governor",
+      "state": "WI",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.3925,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.041700000000000015,
+            "mean_gross": 0.041700000000000015,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 4,
+            "n_gross_pos": 4,
+            "n_net_pos": 0,
+            "max_gross": 0.19210000000000005,
+            "mean_gross": 0.10687500000000004,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 18,
+            "n_gross_pos": 18,
+            "n_net_pos": 0,
+            "max_gross": 0.19210000000000005,
+            "mean_gross": 0.048850000000000025,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race41": {
+      "office": "governor",
+      "state": "AZ",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.4857,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 7,
+            "n_gross_pos": 7,
+            "n_net_pos": 0,
+            "max_gross": 0.08729999999999993,
+            "mean_gross": 0.08217142857142853,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 26,
+            "n_gross_pos": 26,
+            "n_net_pos": 0,
+            "max_gross": 0.33909999999999996,
+            "mean_gross": 0.1161576923076923,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race42": {
+      "office": "governor",
+      "state": "NV",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.4001,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 16,
+            "n_gross_pos": 16,
+            "n_net_pos": 0,
+            "max_gross": 0.21809999999999996,
+            "mean_gross": 0.11025000000000001,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race43": {
+      "office": "governor",
+      "state": "GA",
+      "cycle": 2022,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2022-11-08",
+      "best_gross": 0.8168,
+      "best_net": null,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 0,
+            "n_gross_pos": 0,
+            "n_net_pos": 0,
+            "max_gross": null,
+            "mean_gross": null,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 1,
+            "n_gross_pos": 1,
+            "n_net_pos": 0,
+            "max_gross": 0.018999999999999906,
+            "mean_gross": 0.018999999999999906,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 8,
+            "n_gross_pos": 8,
+            "n_net_pos": 0,
+            "max_gross": 0.7303,
+            "mean_gross": 0.19187499999999996,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 29,
+            "n_gross_pos": 29,
+            "n_net_pos": 0,
+            "max_gross": 0.7376,
+            "mean_gross": 0.3339241379310345,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ]
+      }
+    },
+    "XVENUE:race44": {
+      "office": "governor",
+      "state": "FL",
+      "cycle": 2022,
+      "status": "single_venue_after_filter",
+      "venues": [
+        "polymarket"
+      ]
+    },
+    "XVENUE:race45": {
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "status": "evaluated",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ],
+      "election_date": "2024-11-05",
+      "best_gross": 0.33,
+      "best_net": 0.2633,
+      "windows": {
+        "15": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 30,
+            "n_gross_pos": 30,
+            "n_net_pos": 0,
+            "max_gross": 0.05499999999999999,
+            "mean_gross": 0.05333333333333334,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "60": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 120,
+            "n_gross_pos": 120,
+            "n_net_pos": 0,
+            "max_gross": 0.05499999999999999,
+            "mean_gross": 0.05266666666666667,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "240": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 485,
+            "n_gross_pos": 485,
+            "n_net_pos": 0,
+            "max_gross": 0.05499999999999999,
+            "mean_gross": 0.05034020618556699,
+            "max_net": null,
+            "max_net_rob": null,
+            "mean_net": null
+          }
+        ],
+        "1440": [
+          {
+            "venue_pair": "polymarket+predictit",
+            "n_pairs": 2285,
+            "n_gross_pos": 2276,
+            "n_net_pos": 9,
+            "max_gross": 0.26999999999999996,
+            "mean_gross": 0.04441356673960611,
+            "max_net": 0.20209999999999995,
+            "max_net_rob": 0.20209999999999995,
+            "mean_net": 0.09898888888888892
+          }
+        ]
+      }
+    },
+    "XVENUE:race55": {
+      "office": "senate",
+      "state": "NV",
+      "cycle": 2024,
+      "status": "no_general_contract",
+      "venues": [
+        "polymarket",
+        "predictit"
+      ]
+    }
+  },
+  "headline": {
+    "window_min": 15,
+    "simultaneous_pairs": 33,
+    "gross_positive_opps": 33,
+    "net_positive_opps": 0,
+    "max_net_edge": null,
+    "net_positive_opps_60m": 1,
+    "verdict": "NULL: 0 net-of-fees, robust+stable cross-venue locks at the tight <=15min simultaneity window. (At <=60min, 1 borderline survivor(s) remain -- thin-market direction artifacts at the ~4% fee-noise floor, NOT executable.) Looser 240m/1440m windows VIOLATE simultaneity and are not real locks."
+  },
+  "raw_opps_headline_count": 134,
+  "raw_opps_net_positive": [
+    {
+      "race": "XVENUE:race33",
+      "office": "senate",
+      "state": "NH",
+      "cycle": 2022,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2022-05-03 05:19:21",
+      "as_of_b": "2022-05-03 06:17:40",
+      "dt_min": 58.32,
+      "p_a": 0.4333,
+      "p_b": 0.55,
+      "p_a_rob": 0.4333,
+      "p_b_rob": 0.55,
+      "gross_edge": 0.1167,
+      "net_edge": 0.0405,
+      "net_edge_rob": 0.0405,
+      "is_lock": true,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    }
+  ],
+  "raw_opps_top_gross": [
+    {
+      "race": "XVENUE:race31",
+      "office": "senate",
+      "state": "AZ",
+      "cycle": 2022,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2022-08-23 02:16:48",
+      "as_of_b": "2022-08-23 02:12:00",
+      "dt_min": 4.8,
+      "p_a": 0.3339,
+      "p_b": 0.645,
+      "p_a_rob": 0.4974,
+      "p_b_rob": 0.645,
+      "gross_edge": 0.3111,
+      "net_edge": 0.2512,
+      "net_edge_rob": 0.0844,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race31",
+      "office": "senate",
+      "state": "AZ",
+      "cycle": 2022,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2022-03-22 02:22:12",
+      "as_of_b": "2022-03-22 03:10:24",
+      "dt_min": 48.2,
+      "p_a": 0.5646,
+      "p_b": 0.385,
+      "p_a_rob": 0.5646,
+      "p_b_rob": 0.385,
+      "gross_edge": 0.1796,
+      "net_edge": 0.1131,
+      "net_edge_rob": 0.1131,
+      "is_lock": false,
+      "venue_cheap": "predictit",
+      "venue_exp": "polymarket"
+    },
+    {
+      "race": "XVENUE:race33",
+      "office": "senate",
+      "state": "NH",
+      "cycle": 2022,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2022-05-03 05:19:21",
+      "as_of_b": "2022-05-03 06:17:40",
+      "dt_min": 58.32,
+      "p_a": 0.4333,
+      "p_b": 0.55,
+      "p_a_rob": 0.4333,
+      "p_b_rob": 0.55,
+      "gross_edge": 0.1167,
+      "net_edge": 0.0405,
+      "net_edge_rob": 0.0405,
+      "is_lock": true,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:33:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 54.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:32:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 55.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:31:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 56.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 10:32:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 4.23,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 10:31:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 3.23,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 10:30:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 2.23,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 10:11:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 16.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 10:12:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 15.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:30:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 57.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:29:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 58.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:28:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 59.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    },
+    {
+      "race": "XVENUE:race45",
+      "office": "presidential",
+      "state": "US",
+      "cycle": 2024,
+      "venue_pair": "polymarket+predictit",
+      "as_of_a": "2024-11-04 09:34:02",
+      "as_of_b": "2024-11-04 10:27:48",
+      "dt_min": 53.77,
+      "p_a": 0.425,
+      "p_b": 0.48,
+      "p_a_rob": 0.43,
+      "p_b_rob": 0.48,
+      "gross_edge": 0.055,
+      "net_edge": -0.0315,
+      "net_edge_rob": -0.0366,
+      "is_lock": false,
+      "venue_cheap": "polymarket",
+      "venue_exp": "predictit"
+    }
+  ],
+  "ranOk": true
+}

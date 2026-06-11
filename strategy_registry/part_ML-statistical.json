@@ -1,0 +1,498 @@
+[
+  {
+    "name": "GBM fundamentals-residual fade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Daily market price overshoots a fundamentals-implied fair value (incumbency, prior margin, partisan lean, national environment); a gradient-boosted model on race fundamentals predicts the resolved outcome better than the noisy mid-cycle price, so the price-minus-model residual mean-reverts.",
+    "signal": "resid = decision_price - GBM.predict_proba(X) where X = [state_pres_margin_prior, state_pres_margin_prior2, state_pres_trend_2cyc, nat_pres_margin_prior, partisan_lean_vs_nat, turnout_change, pres_incumbent_party_D, is_pres_on_ballot, horizon_days, office]; model trained walk-forward on strictly earlier cycles only.",
+    "rule": "Walk-forward by cycle: fit GBM on cycles < c, score cycle c. Enter contrarian to price when |resid|>tau (long YES if resid<-tau i.e. price too low vs model, short if resid>+tau). Size proportional to |resid| capped. Hold to resolution (outcome-only PnL = label - entry_price). One position per race per decision_time.",
+    "params": {"tau": "[0.06,0.10,0.15]", "n_estimators": "[200,400]", "max_depth": "[2,3]", "learning_rate": "0.05", "min_child_weight": "[5,20]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "consensus_price", "label", "election_date", "decision_time", "horizon_days"], "min_independent_N": "120 resolved races across >=3 cycles", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "state_pres_margin_prior2", "state_pres_trend_2cyc", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D", "is_pres_on_ballot"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "GBM residual fade -- logistic base learner variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "GBM fundamentals-residual fade (template)",
+    "hypothesis": "Same residual-fade idea but a regularized logistic model is less prone to overfitting on tiny race N than a tree ensemble; tests whether the GBM 'edge' is just overfit noise.",
+    "signal": "resid = decision_price - LogReg(L2).predict_proba(X) on same fundamentals feature set, walk-forward by cycle.",
+    "rule": "Identical to template but base learner = L2-penalized logistic regression with standardized features. Enter |resid|>tau, hold to resolution.",
+    "params": {"tau": "[0.08,0.12]", "C": "[0.1,1.0,10]", "penalty": "l2"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "decision_time", "horizon_days"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D", "is_pres_on_ballot"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "GBM residual fade -- price-feature-augmented variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "GBM fundamentals-residual fade (template)",
+    "hypothesis": "Adding market-derived horizon features (drift_7d, drift_30d, consensus_spread, vol_30d) to the GBM lets the model exploit momentum/dispersion mispricing on top of fundamentals.",
+    "signal": "resid = decision_price - GBM.predict_proba(X_aug), X_aug = fundamentals + [drift_7d, drift_30d, consensus_spread, vol_30d, n_quotes_30d, hours_since_quote], walk-forward by cycle.",
+    "rule": "Template rule with augmented feature matrix; entry |resid|>tau, hold to resolution. Ablate fundamentals-only vs augmented to isolate market-feature contribution.",
+    "params": {"tau": "[0.08,0.12]", "n_estimators": "[300]", "max_depth": "[2,3]", "feature_set": "{fund_only, fund_plus_market}"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "consensus_spread", "drift_7d", "drift_30d", "vol_30d", "n_quotes_30d", "hours_since_quote", "label"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "GBM residual fade -- per-horizon-bucket model variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "GBM fundamentals-residual fade (template)",
+    "hypothesis": "Mispricing magnitude is horizon-dependent (far-from-election prices are vaguer); fitting separate models per horizon bucket sharpens the residual.",
+    "signal": "Fit one GBM per horizon bucket b in {>=180d, 60-180d, 14-60d, <14d}; resid_b = decision_price - GBM_b.predict_proba(X).",
+    "rule": "Walk-forward; route each race to its horizon bucket model; enter |resid_b|>tau_b. Report PnL per bucket to find where (if anywhere) edge concentrates.",
+    "params": {"buckets": "[180,60,14]", "tau": "[0.10]", "min_train_per_bucket": "40"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "horizon_days", "days_to_resolution", "label"], "min_independent_N": "160 races (40/bucket)", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat", "pres_incumbent_party_D"], "min_independent_N": "160 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Isotonic calibration-map trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Prediction-market prices are systematically mis-calibrated (favorite-longshot bias): observed win-rate is a monotone but non-identity function of price. An isotonic regression fit on past resolved races yields a calibrated probability g(price); trade when g(price) diverges from price.",
+    "signal": "g = IsotonicRegression(y=label, x=decision_price) fit walk-forward on earlier cycles; edge = g(decision_price) - decision_price.",
+    "rule": "Long YES if edge>+tau (price too low vs calibrated truth), short if edge<-tau. Size = Kelly_frac * edge. Hold to resolution. Strictly out-of-sample: calibration map never sees the test cycle.",
+    "params": {"tau": "[0.04,0.07,0.10]", "kelly_frac": "[0.25,0.5]", "y_min": "0.02", "y_max": "0.98"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle", "decision_time"], "min_independent_N": "200 resolved markets across >=3 cycles", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Platt-sigmoid calibration-map trade variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Isotonic calibration-map trade (template)",
+    "hypothesis": "If the mis-calibration is a smooth favorite-longshot distortion, a 2-parameter Platt sigmoid on logit(price) is more sample-efficient than isotonic and less likely to overfit the small race count.",
+    "signal": "g(p) = sigmoid(a*logit(p)+b), (a,b) fit by logistic regression of label on logit(decision_price) on earlier cycles; edge = g(price)-price.",
+    "rule": "Same trade rule as template with Platt map. Compare a!=1 / b!=0 significance to detect structural longshot bias.",
+    "params": {"tau": "[0.05,0.08]", "kelly_frac": "0.4"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Calibration-map trade -- stratified by office variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Isotonic calibration-map trade (template)",
+    "hypothesis": "Calibration differs by contract type (President vs Senate vs House vs primaries); a per-office isotonic map captures office-specific longshot bias that a pooled map blurs.",
+    "signal": "Fit isotonic g_o per office o; edge_o = g_o(price) - price.",
+    "rule": "Route each race to its office-specific calibration map (walk-forward). Trade |edge_o|>tau. Require >=50 prior races per office or fall back to pooled map.",
+    "params": {"tau": "0.06", "min_office_N": "50", "offices": "{President,Senate,House,Governor,Primary}"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "office", "cycle"], "min_independent_N": "300 markets (>=50/office)", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Conformal-interval band trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "An inductive-conformal predictor around a fundamentals model produces a distribution-free prediction interval for the resolved outcome probability; when the market price sits OUTSIDE the conformal interval the mispricing is statistically credible, not noise.",
+    "signal": "Fit base model on proper-train split; compute nonconformity scores on calibration split; for each test race derive interval [lo, hi] at level 1-alpha; trade only when decision_price < lo (long) or > hi (short).",
+    "rule": "Walk-forward by cycle with internal train/calibration split. Enter only outside-band races; size flat. Hold to resolution. Suppress all in-band races (no trade) -- this is the discipline being tested.",
+    "params": {"alpha": "[0.1,0.2,0.3]", "base_model": "{gbm,logreg}", "cal_frac": "0.3"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat", "pres_incumbent_party_D"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Conformal-band trade -- Mondrian per-horizon variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Conformal-interval band trade (template)",
+    "hypothesis": "Mondrian (class-conditional/group-conditional) conformal prediction stratified by horizon bucket gives valid coverage within each horizon, tightening bands where the model is actually reliable.",
+    "signal": "Compute nonconformity quantiles separately within horizon buckets; band_b = [lo_b,hi_b]; trade price outside the horizon-specific band.",
+    "rule": "Template rule with Mondrian taxonomy = horizon bucket. Only trade outside-band; compare trade count and PnL vs pooled conformal.",
+    "params": {"alpha": "0.2", "buckets": "[60,14]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "horizon_days", "label"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Bayesian-shrinkage price-vs-prior trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A hierarchical Beta-Binomial prior over outcomes by office/cycle shrinks extreme prices toward base rates; the posterior mean diverges from price most for thinly-traded contracts, where the price is least reliable.",
+    "signal": "posterior_p = (alpha0 + label_prior_count) / (alpha0+beta0+N) with prior pooled by (office,cycle); edge = posterior_p - decision_price, weighted by inverse n_quotes_30d (liquidity-aware).",
+    "rule": "Walk-forward priors from earlier cycles only. Trade when edge>tau AND n_quotes_30d below liquidity threshold (target illiquid, mis-anchored contracts). Hold to resolution.",
+    "params": {"tau": "[0.07,0.12]", "alpha0": "[1,2]", "beta0": "[1,2]", "liq_pctile": "[0.25,0.5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "office", "cycle"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "features_horizon", "granularity": "daily", "fields": ["n_quotes_30d", "hours_since_quote", "vol_30d"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Online change-point reaction trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Genuine information arrival creates a structural break in a race's price series; a Bayesian online change-point detector flags real regime shifts vs noise, and immediately post-break the price tends to under-react (drift continuation) before settling.",
+    "signal": "Run BOCPD on the daily yes_price series per race; signal = run-length posterior collapse (P(changepoint at t) > thresh) plus sign of the level shift delta = mean(price[t:t+k]) - mean(price[t-k:t]).",
+    "rule": "On detected change-point with shift delta, enter in the DIRECTION of the break (momentum continuation) for the next w days, exit after w days or on reversal. Strictly causal: detector uses only data up to t. One position per break.",
+    "params": {"cp_thresh": "[0.3,0.5]", "hazard": "[1/30,1/60]", "k": "[3,5]", "w": "[3,7,14]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid", "label"], "min_independent_N": "80 races with dense daily series", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Change-point reaction -- mean-reversion (over-reaction) variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Online change-point reaction trade (template)",
+    "hypothesis": "Opposite microbehavior: at detected breaks the market OVER-reacts (news pop fades), so fade the shift instead of riding it. Direct head-to-head with the continuation template isolates which regime holds in election markets.",
+    "signal": "Same BOCPD break detection; trade AGAINST the shift sign delta.",
+    "rule": "On change-point, enter opposite to the break direction, exit after w days or when price retraces fraction f of the jump.",
+    "params": {"cp_thresh": "0.4", "w": "[5,10]", "retrace_f": "[0.5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid"], "min_independent_N": "80 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Change-point reaction -- CUSUM detector variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Online change-point reaction trade (template)",
+    "hypothesis": "A simpler two-sided CUSUM on logit-price changes is more robust on short, noisy election series than BOCPD; tests whether detector sophistication matters or the signal is detector-agnostic.",
+    "signal": "CUSUM_t accumulates logit-price increments; trigger when CUSUM exceeds drift-adjusted threshold h; direction = sign of accumulated drift.",
+    "rule": "On CUSUM trigger, enter in break direction, reset statistic, hold w days. Compare hit-rate to BOCPD template on identical races.",
+    "params": {"h": "[4,5,6]", "drift_slack": "0.5", "w": "[5,10]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid"], "min_independent_N": "80 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "HMM regime-switch directional model (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Race price dynamics alternate between latent regimes (trending vs ranging vs shock); a Gaussian HMM on return/vol features infers the current regime, and regime-conditional drift is predictable where the unconditional drift is not.",
+    "signal": "Fit K-state Gaussian HMM on [logit_return, rolling_vol] per cycle's pooled races (walk-forward); decode Viterbi state s_t; signal = sign of regime-conditional expected next-step return E[r | s_t] estimated on earlier cycles.",
+    "rule": "When decoded into a high-confidence trending regime (posterior>p_min), trade in the regime's expected-drift direction for the next day(s); flat in ranging regime. Hold horizon h. Causal decoding only.",
+    "params": {"K": "[2,3]", "p_min": "[0.7,0.85]", "h": "[1,3,5]", "vol_window": "[5,10]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid", "cycle"], "min_independent_N": "100 races with daily series", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "HMM regime -- volatility-targeted sizing variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "HMM regime-switch directional model (template)",
+    "hypothesis": "Even if regime direction is weak, regime VOLATILITY is predictable; sizing inversely to predicted regime vol (vol targeting) may extract edge the directional version misses.",
+    "signal": "HMM state s_t maps to predicted vol sigma(s_t); position size = target_vol / sigma(s_t), direction from a separate momentum sign.",
+    "rule": "Vol-target sizing on top of a drift_7d momentum sign; only trade when regime vol is low. Hold h days.",
+    "params": {"target_vol": "0.02", "K": "3", "h": "[3,5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid"], "min_independent_N": "100 races", "on_hand": true},
+      {"name": "features_horizon", "granularity": "daily", "fields": ["drift_7d", "vol_30d"], "min_independent_N": "100 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Embedding-similarity analog-race transfer (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Today's race resembles historical analog races in fundamentals space; the empirical resolved outcome of the k nearest analogs (from PRIOR cycles) is a better probability estimate than the current price, especially for unusual races the market hasn't seen before.",
+    "signal": "Embed each race by standardized fundamentals + horizon vector; for test race find k nearest neighbors among strictly earlier-cycle resolved races; analog_p = distance-weighted mean(label of neighbors); edge = analog_p - decision_price.",
+    "rule": "Walk-forward kNN over earlier cycles only. Trade when |edge|>tau and neighbor distance < d_max (require true analogs). Hold to resolution.",
+    "params": {"k": "[5,10,20]", "tau": "[0.08,0.12]", "d_max": "[1.5,2.5]", "metric": "{euclidean,mahalanobis}"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle", "office"], "min_independent_N": "250 historical races for neighbor pool", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "state_pres_margin_prior2", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Analog-race transfer -- learned-metric variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Embedding-similarity analog-race transfer (template)",
+    "hypothesis": "A supervised metric (NCA / GBM-leaf embedding) that weights features by their outcome-relevance produces better analogs than raw Euclidean distance, sharpening the transfer.",
+    "signal": "Learn embedding from a GBM's leaf-index one-hot (trained walk-forward to predict label); analog_p = mean label of k nearest in leaf-embedding Hamming space.",
+    "rule": "Same as template but neighbor search in learned embedding space; trade |edge|>tau. Compare to raw-metric template to test whether metric learning adds value or just overfits.",
+    "params": {"k": "[10]", "tau": "0.10", "gbm_trees": "[100,200]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Sequence model on intraday tape (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Order-flow microstructure on Polymarket fills (signed size, fee-paying taker aggression, clustering) carries short-horizon predictive information about the next price move; a sequence model (GRU/Temporal-CNN) on the trade tape forecasts near-term direction.",
+    "signal": "Build per-market trade sequences from on-chain fills: features per trade [signed_size = side*size_usdc, p_norm, dt_since_prev, taker_fee_flag = fee_usd_taker>0, rolling_imbalance]; model predicts sign of price move over next H trades or next D minutes.",
+    "rule": "Walk-forward by cycle/market. At each decision point feed the trailing L-trade window, take position when predicted move prob > p_min, exit after H trades / D minutes or stop. Subtract taker fees + lag. Causal windows only.",
+    "params": {"L": "[20,50]", "H": "[5,10]", "D_min": "[30,120]", "p_min": "[0.6,0.7]", "arch": "{gru,tcn}"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "p_norm", "price_raw", "side", "size_usdc", "fee_usd_taker", "platform_market_id", "outcome_won"], "min_independent_N": "40+ markets with dense fill tape", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Tape sequence model -- order-flow-imbalance logistic variant",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Sequence model on intraday tape (template)",
+    "hypothesis": "A parsimonious logistic on a few hand-built order-flow-imbalance features (signed-volume imbalance, taker-buy ratio, trade-size skew) may match or beat the deep sequence model with far less overfit risk on limited fill tape.",
+    "signal": "OFI = sum(side*size_usdc over window) / sum(size_usdc); taker_buy_ratio; large_trade_skew. logit(next move) = b.OFI + ... fit walk-forward.",
+    "rule": "Enter when predicted next-window move prob>p_min in OFI direction; exit after D minutes. Net of taker fees. Ablate vs deep template to isolate value of model complexity.",
+    "params": {"window_min": "[15,60]", "p_min": "0.6", "D_min": "[30,90]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "side", "size_usdc", "fee_usd_taker", "p_norm", "platform_market_id"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Tape sequence model -- daily-bar TCN downsample variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Sequence model on intraday tape (template)",
+    "hypothesis": "Same sequence architecture but on the DAILY resolved panel (no fills needed) tests whether any sequence edge survives at daily granularity, where it would generalize to the broader on-hand universe.",
+    "signal": "Temporal-CNN on per-race daily [yes_price, daily_return, rolling_vol] window predicting next-day direction.",
+    "rule": "Walk-forward; trade predicted next-day direction when prob>p_min, hold 1-3 days. Causal.",
+    "params": {"L_days": "[10,20]", "p_min": "[0.6,0.65]", "hold_days": "[1,3]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid"], "min_independent_N": "100 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Stacked ensemble meta-learner (template)",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Individual signals (calibration-map, fundamentals-residual, analog-transfer, momentum) are each weak but partially orthogonal; a stacking meta-learner over their out-of-fold predictions produces a combined probability that beats any single base learner and the price.",
+    "signal": "Base learners produce OOF probabilities p1..pm via nested walk-forward; meta-learner (logistic) g = sigma(w.[p1..pm]); edge = g - decision_price.",
+    "rule": "Strict nested CV by cycle: base learners trained on inner-earlier cycles, meta-learner on their OOF preds, evaluate on held-out cycle. Trade |edge|>tau, hold to resolution. No base learner sees test-cycle data.",
+    "params": {"tau": "[0.06,0.10]", "meta": "{logreg,ridge}", "base_set": "{calib,fund_resid,analog,momentum}"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "250 races for nested CV", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Stacked ensemble -- Bayesian-model-averaging variant",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Stacked ensemble meta-learner (template)",
+    "hypothesis": "BMA with posterior weights proportional to each base learner's recent log-loss adapts to non-stationarity better than a fixed-weight stack, reducing reliance on a stale winner.",
+    "signal": "weight_i proportional to exp(-lambda * recent_logloss_i); g = sum(weight_i * p_i); edge = g - price.",
+    "rule": "Update weights online from rolling realized log-loss; trade |edge|>tau. Compare to fixed stack to test whether adaptivity helps.",
+    "params": {"lambda": "[0.5,1.0]", "halflife_races": "[30,60]", "tau": "0.08"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Quantile-regression-forest tail trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A quantile regression forest estimates the full conditional distribution of the resolved outcome given fundamentals; when the market price lies below the model's low quantile (or above its high quantile), the contract is in a statistically extreme tail and mis-priced.",
+    "signal": "QRF fit on fundamentals -> conditional quantiles q_lo, q_hi of label; trade if decision_price < q_lo (long) or > q_hi (short).",
+    "rule": "Walk-forward; only trade tail-violating races; flat otherwise. Hold to resolution. This is the conformal idea with a model-based (not coverage-guaranteed) band -- compare to conformal template.",
+    "params": {"q_lo": "[0.1,0.2]", "q_hi": "[0.8,0.9]", "n_trees": "[300]", "min_leaf": "[10,30]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Logistic-residual cross-sectional fade (template)",
+    "class": "factor-model",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Within a single decision day, fitting a cross-sectional logistic of label on fundamentals across all live races yields residuals = races whose price deviates from the cross-sectional fit; these idiosyncratic residuals mean-revert as the national factor re-prices uniformly.",
+    "signal": "Daily cross-sectional fit price ~ f(fundamentals); resid_i = price_i - fit_i; rank residuals, z-score.",
+    "rule": "Each decision day, long bottom-decile residual races, short top-decile (dollar-neutral cross-section), rebalance, hold to resolution or fixed horizon. Walk-forward coefficients from earlier days.",
+    "params": {"decile": "[0.1,0.2]", "horizon_days": "[7,14,30]", "min_cross_N": "10"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "label", "canonical_market_uid"], "min_independent_N": "10+ simultaneous races x many days", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat", "nat_pres_margin_prior"], "min_independent_N": "100 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Drift-feature gradient-boosted classifier (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Pre-computed horizon features (drift_7d, drift_30d, consensus_spread, vol_30d, hours_since_quote) encode momentum and disagreement that predict whether the market price will move toward or away from the eventual outcome.",
+    "signal": "GBM classifier predicting (label==1) from [drift_7d, drift_30d, consensus_spread, vol_30d, n_quotes_30d, hours_since_quote, decision_price]; edge = predict_proba - decision_price.",
+    "rule": "Walk-forward by cycle. Trade sign(edge) when |edge|>tau. Hold to resolution. Tests pure market-microstructure-feature predictive content vs price.",
+    "params": {"tau": "[0.08,0.12]", "n_estimators": "[200,400]", "max_depth": "[2,3]"},
+    "data_sources": [
+      {"name": "features_horizon", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread", "vol_30d", "n_quotes_30d", "hours_since_quote", "decision_price", "label"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Drift-feature classifier -- consensus-spread-gated variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Drift-feature gradient-boosted classifier (template)",
+    "hypothesis": "Predictive edge concentrates where cross-venue consensus_spread is wide (genuine disagreement); gating trades to high-spread races filters noise.",
+    "signal": "Same GBM edge but only act when consensus_spread > spread_thresh.",
+    "rule": "Trade sign(edge), |edge|>tau, AND consensus_spread>spread_thresh. Sweep spread gate to map where edge lives.",
+    "params": {"tau": "0.10", "spread_thresh": "[0.03,0.06,0.10]"},
+    "data_sources": [
+      {"name": "features_horizon", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread", "vol_30d", "decision_price", "label"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Smart-money fill-clustering classifier (template)",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Large informed taker fills on Polymarket precede correct resolution more often than chance; a model trained on the size/timing/side distribution of recent large fills predicts outcome better than the contemporaneous price.",
+    "signal": "Per market per day, features = [sum signed large-fill USDC (size_usdc>thresh), large-fill count, mean fill price of large takers, taker-buy minus taker-sell USDC]; GBM predicts outcome_won.",
+    "rule": "Walk-forward; when model prob diverges from p_norm by >tau in the large-taker direction, follow the smart money; hold to resolution net of taker fees. Detects whether big fills are informed.",
+    "params": {"large_thresh_usdc": "[1000,5000]", "tau": "[0.08,0.12]", "window_days": "[1,3]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "side", "size_usdc", "fee_usd_taker", "p_norm", "platform_market_id", "outcome_won"], "min_independent_N": "40+ markets with large fills", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Survival/hazard time-to-resolution model (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The probability a leading candidate's price 'locks in' (crosses and stays above a high threshold) follows a hazard that depends on fundamentals and days_to_resolution; a discrete-time survival model predicts late convergence the static price under-weights.",
+    "signal": "Fit discrete-time hazard h(t | fundamentals, current_price) for event = price crossing >0.9 before election; predicted P(lock) vs current price gives an edge for near-favorites.",
+    "rule": "Walk-forward; for current favorites (0.6-0.85) with high predicted lock hazard, long YES; exit at lock or T-3. Causal hazard fit on earlier cycles.",
+    "params": {"lock_thresh": "[0.85,0.9]", "fav_band": "[0.6,0.85]", "tau": "0.08"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "days_to_resolution", "label", "canonical_market_uid"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat", "pres_incumbent_party_D"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Gaussian-process price-path anomaly trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A Gaussian-process regression of a race's logit-price over time gives a smooth expected path with credible bands; observed prices outside the GP band are transient anomalies (fat-finger / thin-book) that revert to the smooth trend.",
+    "signal": "Fit GP (RBF + noise) on logit(price) up to t (causal); anomaly = (price_t - GP_mean_t) / GP_std_t; trade when |anomaly|>z.",
+    "rule": "When price spikes outside GP band, fade toward GP mean; exit when price re-enters band or after w days. Causal GP refit daily.",
+    "params": {"z": "[2,3]", "length_scale": "[7,14]", "w": "[2,5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["yes_price", "as_of", "canonical_market_uid"], "min_independent_N": "80 races with dense series", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Cross-venue ML disagreement model (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When two venues price the same race differently, a model trained on which venue historically resolved closer to truth (as a function of liquidity, lag, venue) predicts the correct side of the disagreement -- not naive arb, but learned venue-credibility weighting.",
+    "signal": "Features per paired snapshot = [price_A, price_B, gap=price_A-price_B, venue_A, venue_B, time-lag, liquidity proxies]; model predicts which venue is closer to label; edge toward the model-favored venue's price.",
+    "rule": "Walk-forward; on paired snapshots take the model-favored side when predicted-correct prob>p_min and gap>min_gap (cover fees/lag); hold to resolution. Distinct from static arb because it does NOT assume convergence -- it bets on the more-credible venue.",
+    "params": {"p_min": "[0.6,0.7]", "min_gap": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["price_A", "price_B", "venue_A", "venue_B", "as_of", "label"], "min_independent_N": "80 paired races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Feature-importance-stable signal selector (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Most apparent ML edge is overfit; only features whose SHAP importance AND sign are STABLE across walk-forward folds carry real signal. Trading on a model restricted to stability-selected features should generalize where the kitchen-sink model fails.",
+    "signal": "Run walk-forward GBM; retain only features with consistent SHAP sign in >=q fraction of folds; refit reduced model; edge = reduced_model_proba - price.",
+    "rule": "Trade |edge|>tau using only the stability-selected reduced model. Head-to-head vs full-feature template to quantify the overfit penalty -- this is a diagnostic as much as a strategy.",
+    "params": {"stability_q": "[0.7,0.9]", "tau": "0.10", "n_folds": "[4,6]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "state_pres_margin_prior2", "nat_pres_margin_prior", "partisan_lean_vs_nat", "turnout_change", "pres_incumbent_party_D", "is_pres_on_ballot"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Le-theta calibration-matrix overlay trade (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The Le-2026 theta calibration matrix maps raw market prices to de-biased probabilities using an externally-estimated distortion; trading the theta-implied probability vs raw price exploits a calibration the market hasn't internalized.",
+    "signal": "p_theta = Theta(decision_price; office, horizon) from calibration_theta.json; edge = p_theta - decision_price.",
+    "rule": "Trade sign(edge) when |edge|>tau, hold to resolution. Compare to on-hand isotonic map (which is fit in-sample here) -- theta is an external prior, so this tests transfer of an outside calibration.",
+    "params": {"tau": "[0.05,0.08]", "kelly_frac": "0.4"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta_by_office_horizon"], "min_independent_N": "n/a (overlay)", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "office", "horizon_days"], "min_independent_N": "200 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Conformalized quantile-regression (CQR) band variant",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Conformal-interval band trade (template)",
+    "hypothesis": "CQR combines quantile-forest bands with conformal calibration to get adaptive-width, coverage-guaranteed intervals -- tighter than vanilla conformal where the model is confident, wider where it isn't, improving the trade/no-trade gate.",
+    "signal": "Quantile forest gives q_lo,q_hi; conformalize widths on calibration split to guarantee 1-alpha coverage; trade price outside conformalized band.",
+    "rule": "Template band rule with CQR intervals; only trade outside-band races. Compare trade frequency and PnL to vanilla and Mondrian conformal.",
+    "params": {"alpha": "[0.1,0.2]", "q_lo": "0.1", "q_hi": "0.9", "cal_frac": "0.3"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "180 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "nat_pres_margin_prior", "partisan_lean_vs_nat"], "min_independent_N": "180 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Two-stage selection-aware liquidity-weighted GBM (template)",
+    "class": "ML",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Edge that survives only on thin contracts is untradeable; a selection-aware model that weights training by liquidity AND outputs an executability-adjusted edge avoids the classic illiquid-mirage. Where the liquidity-weighted edge persists, it is real and tradeable.",
+    "signal": "Stage 1: GBM fundamentals->label weighted by n_quotes_30d. Stage 2: net_edge = (proba - price) - expected_cost(vol_30d, n_quotes_30d). Trade only net_edge>tau.",
+    "rule": "Walk-forward; trade liquid contracts where net-of-cost edge>tau. Explicitly compares raw-edge vs liquidity-adjusted-edge PnL to expose mirage.",
+    "params": {"tau": "[0.05,0.08]", "cost_model": "{linear_in_invliq}", "liq_floor": "[20,50]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "label", "cycle"], "min_independent_N": "200 races", "on_hand": true},
+      {"name": "features_horizon", "granularity": "daily", "fields": ["n_quotes_30d", "vol_30d", "hours_since_quote"], "min_independent_N": "200 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "static", "fields": ["state_pres_margin_prior", "partisan_lean_vs_nat", "nat_pres_margin_prior"], "min_independent_N": "200 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

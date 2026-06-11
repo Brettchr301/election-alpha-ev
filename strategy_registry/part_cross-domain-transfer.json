@@ -1,0 +1,353 @@
+[
+  {
+    "name": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Binary prediction markets across domains share a near-universal favorite-longshot bias (longshots overpriced, favorites underpriced) rooted in CPT probability weighting. If the bias map is stable across domains, fit it on a 10k+ sports/econ resolved corpus where N is huge, then APPLY to sparse election prices so the election sample never bottlenecks the fit.",
+    "signal": "f_hat(p) - p, where f_hat is an isotonic price->empirical-win-rate map fit ONLY on the non-election corpus, evaluated at each election decision_price p",
+    "rule": "Train isotonic regression of outcome_won on decision_price using ONLY sports+econ resolved markets (never election). On each election market at decision time t, compute edge = f_hat(p) - p - fee - slippage. BUY YES if edge > tau, SELL YES if edge < -tau. Flat-stake or Kelly-fraction k*edge. Hold to resolution. tau swept on discovery split only.",
+    "params": {"corpus": "sports+econ only", "tau": "[0.02,0.03,0.05]", "calibrator": "isotonic", "sizing": "[flat, kelly_0.25]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "decision_price", "outcome_won", "domain"], "min_independent_N": "200 election races for eval; 10k+ non-election for fit", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "close", "outcome", "category"], "min_independent_N": "5000 sports/econ markets", "on_hand": false},
+      {"name": "manifold_bets", "granularity": "daily", "fields": ["contract_id", "prob", "resolution", "topic"], "min_independent_N": "5000 resolved binaries", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Cross-domain calibration transfer (logistic Platt variant)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "Same favorite-longshot transfer but with a parametric Platt/logistic recalibrator instead of isotonic, trading bias robustness (fewer params, less overfit on tails) against the step-function flexibility of isotonic.",
+    "signal": "sigmoid(a*logit(p)+b) - p with (a,b) fit on non-election corpus",
+    "rule": "Fit logistic recalibration logit(true)=a*logit(p)+b on non-election resolved markets. Evaluate on election prices; trade gap>tau+costs. Compare a (slope<1 => compression toward favorites). Same sizing/holding as template.",
+    "params": {"recalibrator": "platt_logistic", "tau": "[0.02,0.04]", "include_intercept": "[true,false]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "category"], "min_independent_N": "5000", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-domain calibration transfer (beta-binomial shrinkage variant)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "Per-price-bucket empirical win rates from the non-election corpus, shrunk via a beta-binomial prior, give a smoother low-variance bias map for sparse election eval than raw isotonic.",
+    "signal": "E[win | bucket(p), beta-binomial posterior fit on non-election] - p",
+    "rule": "Bin decision_price into 20 buckets on non-election data; compute beta-binomial posterior mean per bucket; map election price to its bucket's posterior; trade gap>tau+costs. Sizing flat. Bucket count and prior strength swept on discovery only.",
+    "params": {"n_buckets": "[10,20,40]", "prior_strength": "[1,5,25]", "tau": "[0.025,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "category"], "min_independent_N": "5000", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Time-to-resolution conditioned bias transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "Favorite-longshot bias is strongest far from resolution and decays near settlement; a bias map indexed by (price, days_to_resolution) learned on high-N sports/econ transfers more faithfully to elections at matched horizons than a horizon-agnostic map.",
+    "signal": "f_hat(p, days_to_res) - p, 2-D isotonic/GAM surface fit on non-election corpus",
+    "rule": "Fit a monotone-in-p surface across days_to_res strata on non-election data. For each election market, look up its (price, days_to_res) cell, trade gap>tau+costs. Restrict to election horizons covered by the corpus's support. Sizing flat.",
+    "params": {"horizon_strata": "[<7d,7-30d,30-90d,>90d]", "surface": "[2d_isotonic, gam]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "days_to_resolution", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "days_to_resolution"], "min_independent_N": "200", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "days_to_resolution"], "min_independent_N": "5000", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Liquidity-tier matched bias transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "Bias magnitude scales with illiquidity; transferring a calibration map fit on the SAME liquidity tier (thin sports props -> thin down-ballot races, deep majors -> deep presidential) reduces transfer error vs pooling all liquidity.",
+    "signal": "f_hat_tier(p) - p where tier = volume/open-interest decile matched across domains",
+    "rule": "Compute a liquidity decile per market (volume or OI). Fit a separate isotonic map per non-election decile. Map each election market to its own-decile non-election map; trade gap>tau+costs. Sizing flat.",
+    "params": {"liquidity_metric": "[volume_usd, open_interest]", "n_tiers": "[3,5]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "volume_usd", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["price", "size_usdc", "outcome_won"], "min_independent_N": "thousands of fills", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "volume"], "min_independent_N": "5000", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "International-election analog pooling (template)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Elections in other countries (UK, EU, Canada, Australia, India) traded on Polymarket/Betfair are structurally identical binary outcome markets. Pooling them with US races multiplies independent-N for any calibration or drift-bias estimate, attacking the small-N constraint without leaving the election domain.",
+    "signal": "pooled cross-country bias estimate g(p) - p, fit on all-country resolved election markets, applied to US races",
+    "rule": "Build a single resolved election panel across countries. Fit g(p) (isotonic) on the NON-US subset; evaluate trade signal g(p)-p on US races held out. Trade gap>tau+costs. Cluster-bootstrap by country to test stability. Sizing flat.",
+    "params": {"countries": "[UK,EU,CA,AU,IN,BR]", "fit_set": "non-US", "eval_set": "US", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "country", "decision_price", "outcome_won"], "min_independent_N": "150+ intl races", "on_hand": true},
+      {"name": "betfair_tick", "granularity": "intraday", "fields": ["market_id", "ltp", "outcome", "country"], "min_independent_N": "hundreds of intl markets", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "International-analog leave-one-country-out validation variant",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "International-election analog pooling (template)",
+    "hypothesis": "A calibration/drift edge that survives leave-one-country-out (train on N-1 countries, test on held-out country, rotate) is far less likely to be a US-2022-specific artifact (the known failure mode that killed the prior alpha claim).",
+    "signal": "out-of-country g(p)-p edge, averaged over LOCO folds",
+    "rule": "For each country c: fit g on all other countries, evaluate signed PnL on c. Require positive median PnL across folds AND a placebo (shuffle outcomes within country) that collapses. Trade live only on the pooled map; LOCO is the gate. Sizing flat.",
+    "params": {"cv": "leave-one-country-out", "min_folds_positive": "[>=60%]", "tau": "[0.04]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["country", "decision_price", "outcome_won"], "min_independent_N": "6+ countries x 25 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Down-ballot / primary N-expansion of presidential signal",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "International-election analog pooling (template)",
+    "hypothesis": "The same favorite-longshot / drift bias claimed in headline races should appear, more strongly, in low-attention down-ballot and primary markets (more retail, thinner). Validating the class on the larger down-ballot/primary universe gives independent confirmation the binding-N constraint blocked.",
+    "signal": "bias map g(p)-p fit on down-ballot+primary expanded panel, applied within that universe AND transferred to headline races",
+    "rule": "Use resolved_markets_expanded (down-ballot/primaries/multi-cycle). Fit g on down-ballot+primary; test both in-universe and transferred to top-of-ticket. Trade gap>tau+costs. BH-correct across the strategy family. Sizing flat.",
+    "params": {"universe": "[down-ballot, primaries, multi-cycle]", "tau": "[0.03,0.05]", "transfer_target": "[in-universe, headline]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_type", "decision_price", "outcome_won", "cycle"], "min_independent_N": "400+ down-ballot/primary", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Manifold large-N strategy-class validator (template)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Manifold has tens of thousands of resolved binary markets with bet-level history. It is play-money (no fee/HCDP-arb edge) but it is an ideal high-N PETRI DISH to confirm whether a strategy CLASS (e.g. drift-momentum, late-move reversal, sharp-follow) is real before risking it on the thin real-money election set.",
+    "signal": "class-specific signal (e.g. drift_7d sign, late-bet imbalance) evaluated for sign+significance on the Manifold corpus",
+    "rule": "Port the candidate signal to Manifold's price series. Estimate edge with cluster-robust SE over thousands of markets. PROMOTE the class to real-money election testing only if Manifold edge is significant AND survives placebo. Treat Manifold as a pre-registration gate, not a tradable venue.",
+    "params": {"class_under_test": "[drift, reversal, sharp-follow, fav-longshot]", "min_markets": "5000", "promote_threshold": "BH-significant + placebo-collapse"},
+    "data_sources": [
+      {"name": "manifold_bets", "granularity": "intraday", "fields": ["contract_id", "prob", "bet_amount", "trader_id", "resolution", "created_time"], "min_independent_N": "5000+ markets", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200 election for downstream", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Metaculus community-vs-market wisdom transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Manifold large-N strategy-class validator (template)",
+    "hypothesis": "Metaculus community forecasts (no money, large forecaster N, track record of good calibration) systematically diverge from money-markets in a directional, exploitable way; the divergence sign learned on the large Metaculus question set transfers to election markets.",
+    "signal": "metaculus_community_prob - market_price for matched questions",
+    "rule": "Match Metaculus questions to market contracts (string+entity match). On election markets, when |metaculus - price| > tau, trade toward Metaculus. Validate divergence-sign edge on the FULL matched Metaculus set first (high N), then restrict to election subset. Sizing flat.",
+    "params": {"tau": "[0.05,0.08]", "match": "[entity+date]", "metaculus_snapshot": "decision-time"},
+    "data_sources": [
+      {"name": "metaculus_predictions", "granularity": "daily", "fields": ["question_id", "community_prediction", "resolution", "close_time"], "min_independent_N": "1000+ resolved questions", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200 election", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Sports-market drift-momentum class transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Manifold large-N strategy-class validator (template)",
+    "hypothesis": "If a price-drift momentum/reversal effect is robustly present in high-N sports binary markets (game/series outcomes), the same horizon-scaled effect likely exists in elections; sports validate the parameter (lookback, sign) that election N cannot pin down.",
+    "signal": "drift over lookback L (price_t - price_{t-L}) sign, parameter fit on sports, applied to election features (drift_7d/30d)",
+    "rule": "Fit optimal lookback L and sign (momentum vs reversal) on sports binary series via high-N walk-forward. Freeze L,sign. Apply to election drift_7d/drift_30d: enter in fitted direction when |drift|>tau, exit at resolution. Sizing flat. Election set is pure out-of-domain test.",
+    "params": {"lookback_L": "fit-on-sports [3,7,14,30]", "direction": "fit-on-sports", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "close", "outcome", "category=sports"], "min_independent_N": "3000+ sports markets", "on_hand": false},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Synthetic-history bias augmentation (template)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Because unique US races are ~28, any election-only estimator is variance-starved. Adjacent-domain resolved markets can be reweighted (covariate/importance weighting on liquidity, horizon, base-rate) to form a SYNTHETIC election-like training set that shares the target's covariate distribution while supplying 100x the rows.",
+    "signal": "importance-weighted cross-domain bias map g_w(p) - p, weights w matching adjacent markets to the election covariate distribution",
+    "rule": "Estimate w(x) = p_election(x)/p_adjacent(x) via a domain classifier on covariates x=(price, days_to_res, liquidity, base_rate). Fit weighted isotonic/logistic g_w on adjacent markets using w. Apply g_w to election prices; trade gap>tau+costs. Placebo: shuffle election labels. Sizing flat.",
+    "params": {"covariates": "[price,days_to_res,liquidity,base_rate]", "weighting": "[domain_classifier, kmm]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "days_to_resolution", "volume_usd", "outcome_won", "domain"], "min_independent_N": "28 unique election clusters", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "volume", "days_to_resolution"], "min_independent_N": "10000 adjacent rows", "on_hand": false},
+      {"name": "manifold_bets", "granularity": "daily", "fields": ["prob", "resolution"], "min_independent_N": "10000", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Hierarchical partial-pooling bias estimator (Bayes shrinkage variant)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Synthetic-history bias augmentation (template)",
+    "hypothesis": "A hierarchical Bayesian model with a shared cross-domain bias hyperprior and a domain-specific election deviation lets the abundant adjacent data inform the election estimate via partial pooling, with the data deciding how much US-election idiosyncrasy to allow.",
+    "signal": "posterior mean election bias delta_election(p) from hierarchical model with domain random effects",
+    "rule": "Fit hierarchical logit(true)=alpha + beta_domain*logit(p) with beta_domain ~ N(mu, sigma) across domains. Use posterior of beta_election to map election price->true; trade gap>tau+costs. Report shrinkage factor (how close beta_election sits to mu). Sizing flat / Kelly-shrunk.",
+    "params": {"prior_sigma": "[weak, moderate]", "n_domains": "[6,10]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "domain"], "min_independent_N": "28 election clusters + adjacent", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "category"], "min_independent_N": "10000", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Econ-indicator market base-rate transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Synthetic-history bias augmentation (template)",
+    "hypothesis": "Recurring economic-outcome markets (Fed hike/hold, CPI beat/miss, jobs print) resolve frequently and supply huge N for a base-rate/anchoring bias map; that anchoring-toward-50% bias is a general human-pricing artifact that should also distort election markets at similar prior-probability bands.",
+    "signal": "anchoring-corrected fair value h(p) - p, h fit on high-frequency econ markets",
+    "rule": "Fit h(p) on resolved econ-outcome markets (many resolutions/year). Apply to election markets at matched price bands; trade gap>tau+costs. Restrict to price bands well-supported in econ corpus. Sizing flat.",
+    "params": {"econ_market_types": "[fed,cpi,jobs,gdp]", "band_support_min": "100 obs/band", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "close", "outcome", "category=economics"], "min_independent_N": "2000+ econ resolutions", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200 election", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Cross-domain retail-overreaction-to-news transfer",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Retail overreacts to salient news with a transient overshoot then mean-reverts; this reversal is measurable with high N on sports (injury/lineup news) and crypto-event markets, and the reversal half-life learned there transfers to election markets reacting to debates/scandals/poll drops.",
+    "signal": "post-jump reversal: return over [t, t+h] following a |1-day move|>m, with (m,h) fit on high-N sports/crypto event markets",
+    "rule": "Detect news-jump events (|daily move|>m). On sports/crypto, estimate the reversal sign and half-life h. Freeze (m,h,sign). On elections, after a qualifying jump, take the reversal position, exit after h or at resolution. Cost+lag aware. Sizing flat.",
+    "params": {"jump_m": "fit [0.05,0.08,0.12]", "reversal_horizon_h": "fit [1,3,7]d", "tau": "[0.0]"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["close", "volume", "outcome", "category"], "min_independent_N": "3000+ event markets", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "daily_move", "outcome_won"], "min_independent_N": "200 election w/ jumps", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "intraday election fills", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-domain longshot-decay timing transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Cross-domain retail-overreaction-to-news transfer",
+    "hypothesis": "Overpriced longshots decay toward zero as resolution approaches at a domain-stable rate; the decay schedule estimated on thousands of sports longshots transfers to election longshots, making a short-the-longshot-on-a-clock strategy with a transferred exit time.",
+    "signal": "expected decay path of low-price (p<0.20) contracts vs days_to_res, fit on sports longshots",
+    "rule": "Fit mean price path of p0<0.20 contracts over days_to_res on sports. On election longshots priced above the transferred decay curve, SELL YES; cover at the fitted decay crossover or resolution. Borrow/fee aware. Sizing flat.",
+    "params": {"longshot_band": "[<0.10,<0.20]", "exit_rule": "decay-curve-cross", "tau": "[0.02]"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "days_to_resolution", "outcome", "category=sports"], "min_independent_N": "3000+ longshots", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "days_to_resolution", "outcome_won"], "min_independent_N": "150 election longshots", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Google-Trends leading-indicator cross-domain transfer",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Search-attention spikes lead market repricing. The lead-lag relationship (trends delta -> price move) is estimable with high N across consumer/sports/political queries; the transferred lead coefficient predicts election price moves before the market fully adjusts.",
+    "signal": "standardized weekly Google Trends delta for the race's key entities, lagged by the cross-domain-fitted lead L",
+    "rule": "Estimate lead L and beta of price_move on trends_delta across many domains (sports teams, products, candidates). Freeze (L,beta). On elections, when lagged trends_delta predicts a move > tau, enter in that direction, exit at horizon or resolution. Cost+lag aware. Sizing flat.",
+    "params": {"lead_L": "fit [1,2,4]wk", "entity_set": "race-keyed", "tau": "[0.03]"},
+    "data_sources": [
+      {"name": "google_trends", "granularity": "daily", "fields": ["query", "interest", "geo", "date"], "min_independent_N": "hundreds of entity series", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "decision_price", "outcome_won"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d"], "min_independent_N": "200", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Cross-domain sharp-money follow transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Google-Trends leading-indicator cross-domain transfer",
+    "hypothesis": "The predictive value of large/sharp orders (informed flow) is a microstructure constant; sharp-flow follow-through estimated on high-N on-chain sports/crypto fills transfers to election fills, letting election order-flow be traded with a parameter the election data alone can't fit.",
+    "signal": "signed large-fill imbalance (size_usdc-weighted taker side) over window w, follow-through coefficient fit on non-election on-chain fills",
+    "rule": "On non-election Polymarket fills, fit follow-through of forward return on large-taker imbalance (size>q-quantile). Freeze threshold+coef. On election fills, when imbalance>q, take same-direction position, exit at horizon. Use real fee_usd_taker. Sizing flat.",
+    "params": {"size_quantile": "[0.9,0.95,0.99]", "window_w": "[1h,6h,1d]", "follow_horizon": "[1d,7d]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "10k+ non-election fills", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "election fills (oc_primary/oc_series)", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Le-2026 theta cross-domain prior transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "The Le-2026 calibration theta is a fitted bias-correction parameter set; treating it as a cross-domain prior and updating it with the high-N adjacent corpus yields a more stable election bias map than either alone.",
+    "signal": "theta-anchored recalibration f_theta(p) - p, theta posterior-updated with non-election data",
+    "rule": "Initialize recalibration params at Le-2026 theta; Bayesian-update with non-election resolved markets; apply updated map to election prices; trade gap>tau+costs. Compare to theta-only and data-only maps. Sizing flat / Kelly-shrunk.",
+    "params": {"theta_source": "calibration_theta.json", "update_weight": "[0.25,0.5,1.0]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta"], "min_independent_N": "1", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome"], "min_independent_N": "5000", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-cycle election self-transfer (temporal cross-domain)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "International-election analog pooling (template)",
+    "hypothesis": "Treating each election CYCLE as a domain and transferring the bias map from prior cycles (2018/2020/2022/2024) to the next is the cleanest within-domain N-expansion; a leave-one-cycle-out edge that survives is robust to the 2022-dominance artifact that killed the prior claim.",
+    "signal": "leave-one-cycle-out bias map g_{-c}(p) - p applied to cycle c",
+    "rule": "Fit g on all cycles except c (and never on the held-out final holdout cycle); evaluate signed PnL on cycle c. Require positive median across cycles AND placebo-collapse. The never-touched holdout cycle is the final gate. Sizing flat.",
+    "params": {"cv": "leave-one-cycle-out", "cycles": "[2018,2020,2022,2024]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cycle", "decision_price", "outcome_won"], "min_independent_N": "4 cycles x ~50 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Bookmaker-odds anchored fair-value transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Sports-trained favorite-longshot recalibration map (transfer template)",
+    "hypothesis": "Decades of closing sportsbook lines provide a gold-standard, vig-removed probability benchmark with massive N; the empirically-measured book-to-truth calibration (and its longshot bias) transfers as a prior to election price recalibration.",
+    "signal": "f_book(p) - p where f_book is the devigged closing-line -> realized-rate map fit on a large sports-results history",
+    "rule": "Devig historical closing odds, fit realized win rate vs implied prob (high N). Use the resulting map as the recalibration applied to election prices; trade gap>tau+costs. The book history never touches election labels (no leakage). Sizing flat.",
+    "params": {"devig": "[proportional, shin]", "sport_set": "[NFL,NBA,soccer]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "sportsbook_closing_lines", "granularity": "outcome-only", "fields": ["implied_prob", "outcome", "sport"], "min_independent_N": "50k+ games", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200 election", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue election-analog calibration (xvenue transfer)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Synthetic-history bias augmentation (template)",
+    "hypothesis": "Paired cross-venue snapshots reveal which venue's price is closer to truth on average across many markets; that venue-bias correction, learned on the full xvenue panel (high N of paired obs), transfers to election markets to pick the better-calibrated quote as the fair value.",
+    "signal": "venue-bias-corrected consensus fair value c(p_v1,p_v2) - p_traded, weights fit on full xvenue panel outcomes",
+    "rule": "On xvenue panel, fit weights minimizing Brier of weighted-consensus vs outcomes. Apply weights to election paired snapshots to form fair value; trade the laggier venue toward consensus when gap>tau+costs. Lag+fee aware. Sizing flat.",
+    "params": {"weight_fit": "brier-min", "tau": "[0.03,0.05]", "min_paired_obs": "1000"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["market_id", "price_v1", "price_v2", "outcome_won"], "min_independent_N": "1000+ paired snapshots", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won"], "min_independent_N": "200 election", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Domain-adversarial invariant-bias representation (ML transfer variant)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "Synthetic-history bias augmentation (template)",
+    "hypothesis": "A representation trained to predict outcomes from price-path features while being adversarially invariant to domain (DANN) isolates the DOMAIN-GENERAL mispricing component; predictions on elections then exploit only transferable bias, not US-election-specific noise that would not generalize.",
+    "signal": "DANN model predicted_prob(features) - price, features = (price, drift_7d, drift_30d, consensus_spread, days_to_res), domain head adversarially trained",
+    "rule": "Train predictor + gradient-reversal domain classifier on pooled (sports/econ/intl/election) data; tune so domain-accuracy ~chance. Evaluate predicted_prob - price on the never-touched election holdout; trade gap>tau+costs. Honest tag: this is the 'fair-value gap' family with a transfer twist, gated hard by placebo+holdout. Sizing flat / Kelly-shrunk.",
+    "params": {"adv_lambda": "[0.1,0.5,1.0]", "features": "[price,drift_7d,drift_30d,consensus_spread,days_to_res]", "tau": "[0.03,0.05]"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread", "days_to_resolution"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["decision_price", "outcome_won", "domain"], "min_independent_N": "200 election", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["close", "outcome", "category"], "min_independent_N": "10000 adjacent", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

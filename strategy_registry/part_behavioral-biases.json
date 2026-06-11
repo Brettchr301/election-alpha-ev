@@ -1,0 +1,518 @@
+[
+  {
+    "name": "Penny-grid clustering anchor fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Human traders place limit orders on psychologically round prices (1c grid, especially x0c/x5c). Excess mass at round cents creates a transient anchor that the next informed update reverts away from; prices just below a round number are sticky and the cross-over is delayed.",
+    "signal": "round_anchor_pull = nearest_round5(price) - price, computed daily from resolved_panel close; combined with anchor_mass = count of trades within +/-0.5c of the round cent over a 24h window (from onchain fills) divided by total trades.",
+    "rule": "When |round_anchor_pull| < 0.4c AND anchor_mass > 1.5x baseline AND prior 3d drift points AWAY from the round number, enter in the drift direction at next open; exit at +T days or when price clears the round number by >1c. Size inversely to spread.",
+    "params": {"grid_cents": [1, 5], "anchor_band_cents": 0.5, "mass_zscore_min": 1.5, "hold_days": [2, 3, 5], "drift_lookback_d": 3},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "outcome_won"], "min_independent_N": "60 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Round-number anchor snap (5c-only variant)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Penny-grid clustering anchor fade",
+    "hypothesis": "Restrict anchoring to the coarser 5c grid (10c/15c/.../95c), where psychological salience is strongest and mass-clustering most detectable; finer 1c grid may be noise.",
+    "signal": "round_anchor_pull5 = nearest_round5(price) - price; trigger only on 5c multiples.",
+    "rule": "Same as parent but grid restricted to 5c; require anchor within 0.6c of a 5c multiple.",
+    "params": {"grid_cents": [5], "anchor_band_cents": 0.6, "mass_zscore_min": 1.2, "hold_days": [3], "drift_lookback_d": 3},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "60 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Round-number barrier breakout momentum",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Penny-grid clustering anchor fade",
+    "hypothesis": "OPPOSITE sign of the fade: once a round-number anchor (e.g. 50c) is decisively broken, pent-up limit orders clear and price accelerates (breakout). Tests whether anchors act as support/resistance that, once breached, momentum continues.",
+    "signal": "barrier_break = sign(price_t - round) where prior day price was on the other side of the round and gap_cross = |price_t - round| > 1c.",
+    "rule": "On confirmed cross of a 5c/10c round with gap>1c, enter in cross direction at next open; exit at +T days or on re-cross back through the round.",
+    "params": {"grid_cents": [5, 10, 25], "min_break_cents": 1.0, "hold_days": [2, 3, 4], "confirm_days": 1},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "News-overreaction fade (event-time CAR reversal)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After a large one-day price shock (proxy for a news event), retail overreacts and the cumulative abnormal return partially reverses over the following days. Classic short-horizon overreaction.",
+    "signal": "shock_t = price_t - price_{t-1}; flag |shock_t| > k * rolling_std(daily_change, 30d). Reversal target measured as -alpha * shock over hold window.",
+    "rule": "On a shock-day in the top decile of |daily_change| z-score, take a position OPPOSITE the shock at next open; exit after H days or when 50% of the shock has retraced. Skip if a real resolving event (debate/election within 5d) is scheduled.",
+    "params": {"shock_zscore_k": [2.0, 2.5, 3.0], "hold_days": [3, 5, 7], "retrace_target": 0.5, "min_price": 0.1, "max_price": 0.9},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "News-underreaction drift (post-shock continuation)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "News-overreaction fade (event-time CAR reversal)",
+    "hypothesis": "For SMALL/medium shocks that reflect genuine info, prices underreact (slow diffusion of information) and drift in the shock direction for several days (PEAD analog).",
+    "signal": "Same shock_t but condition on moderate magnitude band (z between 1 and 2) rather than tail; momentum sign = sign(shock).",
+    "rule": "On a moderate-shock day (1<=z<=2), enter SAME direction as shock at next open; exit at H days or on a counter-shock. Distinguishes from parent by magnitude band and sign.",
+    "params": {"shock_zscore_band": [[1.0, 2.0], [1.0, 1.8]], "hold_days": [4, 7, 10], "min_price": 0.1, "max_price": 0.9},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Intraday news-overreaction fade (trade-level)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "News-overreaction fade (event-time CAR reversal)",
+    "hypothesis": "Same overreaction mechanism but measured at trade granularity intraday, where the snap-back happens within hours and is invisible to daily panels; uses on-chain fills VWAP shocks.",
+    "signal": "intraday_shock = vwap(last 1h) - vwap(prior 6h) from onchain fills; reversal over next K hours.",
+    "rule": "When intraday_shock exceeds intraday vol band, fade it; exit after K hours or partial retrace. Account for taker fees from fee_usd_taker.",
+    "params": {"shock_window_h": [1], "ref_window_h": [6], "hold_hours": [4, 12, 24], "fee_aware": true},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Herding cascade burst fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Information cascades produce bursts of same-side trades (everyone copies the last trade). A run of consecutive same-side fills overshoots fundamentals and mean-reverts once the cascade exhausts.",
+    "signal": "run_length = max consecutive same-side fills in a 2h window; order_flow_imbalance = (buy_usdc - sell_usdc)/total over window. Cascade flagged when run_length and OFI both in top decile.",
+    "rule": "On detected cascade (long same-side run + extreme OFI + price move > threshold), fade the cascade direction once the run breaks (first opposite trade); exit on H-hour mean reversion or stop at -X.",
+    "params": {"window_h": [2, 4], "run_length_min": [6, 10], "ofi_pctile": 0.9, "hold_hours": [6, 12], "stop_cents": 3},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Herding cascade continuation (informed-run momentum)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Herding cascade burst fade",
+    "hypothesis": "OPPOSITE polarity test: same-side runs reflect informed traders front-running news, so cascades CONTINUE rather than reverse. Critical to test both directions to avoid sign-luck.",
+    "signal": "Same run_length and OFI signal, but condition continuation on average trade size being large (informed proxy: median size_usdc in run > threshold).",
+    "rule": "On cascade with large median trade size, enter SAME direction as the run; exit at +H hours or first sign of OFI flip.",
+    "params": {"window_h": [2], "run_length_min": [8], "median_size_usdc_min": [500, 1000], "hold_hours": [6, 24]},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Recency overcorrection after a known polling miss",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After a salient polling miss in a prior cycle (e.g. 2016/2020 underestimating one party), the market over-applies the lesson and systematically shades toward the previously-underestimated side, overshooting in races where that lesson doesn't apply.",
+    "signal": "recency_tilt = market_price - poll_implied_price for races of the favored party-type, in the cycle immediately following a documented miss. Use cycle metadata + party label from expanded panel.",
+    "rule": "In the post-miss cycle, fade the over-tilt: short the over-shaded party-side in races where the tilt exceeds a threshold; hold to resolution or +T days. Calibrate threshold on discovery split only.",
+    "params": {"post_miss_cycles": ["2018", "2022"], "tilt_threshold_cents": [3, 5, 8], "hold": "to_resolution", "party_split": true},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "cycle", "party", "outcome_won"], "min_independent_N": "80 races/cycle", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Recency overcorrection (down-ballot subset variant)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Recency overcorrection after a known polling miss",
+    "hypothesis": "Down-ballot/primary races get thinner attention so the recency over-correction is larger and less arbitraged than in marquee races.",
+    "signal": "Same recency_tilt but filtered to down-ballot/primary markets in the expanded panel.",
+    "rule": "Same fade rule restricted to down-ballot markets; require tilt above threshold.",
+    "params": {"market_subset": ["down_ballot", "primary"], "tilt_threshold_cents": [4, 6], "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "cycle", "race_type", "outcome_won"], "min_independent_N": "100 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Disposition-effect late-favorite holding pressure",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Disposition effect: holders of winning (favorite) positions sell too early to lock gains, while losers (longshot holders) hold. This creates persistent selling pressure on favorites late in the cycle, depressing them below fair value -> buy-the-favorite carry.",
+    "signal": "sell_pressure = sell_usdc/total on the favorite side from onchain fills in the final window before resolution; favorite defined as price>0.6. disposition_score = sell_pressure on favorite minus sell_pressure on longshot.",
+    "rule": "In final D days, when disposition_score is high (favorites being sold), BUY the favorite at open; hold to resolution. Size by edge vs fee.",
+    "params": {"favorite_threshold": 0.6, "final_window_d": [7, 14, 21], "disposition_pctile": 0.7, "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "outcome_won"], "min_independent_N": "50 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Disposition-effect longshot overhang short",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Disposition-effect late-favorite holding pressure",
+    "hypothesis": "Mirror side of disposition effect: longshot losers refuse to sell (hold to break-even hope), propping longshots above fair value -> short-the-longshot.",
+    "signal": "longshot_hold = low sell_usdc/total on the longshot side (price<0.4) despite deteriorating price; measured late.",
+    "rule": "When longshot side shows abnormally low sell pressure while price drifts down, SHORT the longshot; hold to resolution.",
+    "params": {"longshot_threshold": 0.4, "final_window_d": [14, 21], "hold_sell_pctile": 0.3, "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "outcome_won"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "CPT probability-weighting distortion harvest (near-certainty)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Cumulative Prospect Theory: people overweight small probabilities and underweight near-certain ones. Near-certain favorites (p in [0.9,0.98]) are systematically underpriced relative to true win-rate; deep longshots (p<0.05) are overpriced.",
+    "signal": "cpt_edge = empirical_resolved_rate(price_bin) - price_bin, estimated from resolved outcomes per price bucket on the discovery split; sign positive at high bins, negative at low bins.",
+    "rule": "Buy favorites where price in [0.9,0.98] (positive cpt_edge bin); short deep longshots where price in [0.02,0.05]. Hold to resolution. Strict per-bin calibration on discovery only; evaluate on holdout.",
+    "params": {"high_bin": [[0.9, 0.98], [0.92, 0.97]], "low_bin": [[0.02, 0.05], [0.01, 0.04]], "hold": "to_resolution", "min_bin_count": 30},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "calibration_theta", "granularity": "static", "fields": ["theta_bin", "weighting_gamma"], "min_independent_N": "static", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "CPT distortion harvest (mid-range elbow variant)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "CPT probability-weighting distortion harvest (near-certainty)",
+    "hypothesis": "Test the crossover region of the CPT weighting function (~0.35-0.45 fixed point) where the distortion sign flips; predicts near-zero edge there. Used as an internal placebo / sign-consistency check that the favorite-longshot effect is genuinely CPT-shaped, not a single tail artifact.",
+    "signal": "cpt_edge measured in mid bins [0.35,0.45]; expected ~0.",
+    "rule": "Trade only the mid band as a negative control; any large realized edge here flags overfitting rather than CPT.",
+    "params": {"mid_bin": [[0.35, 0.45], [0.4, 0.5]], "hold": "to_resolution", "role": "internal_placebo"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Favorite-longshot bias fade (deep-tail short)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "CPT probability-weighting distortion harvest (near-certainty)",
+    "hypothesis": "Classic favorite-longshot bias: deep longshots are overbet. Pure short-the-tail variant isolating the low-probability leg only, sized by liquidity.",
+    "signal": "Short any market with price in [0.01,0.06] late in cycle; edge = price - empirical_rate.",
+    "rule": "Short tail-priced markets in final window; size to available depth; hold to resolution. Cap per-market exposure.",
+    "params": {"tail_band": [[0.01, 0.06], [0.02, 0.08]], "final_window_d": [30], "max_size_usdc": 2000, "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Partisan motivated-reasoning mispricing fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Politically motivated bettors over-buy their own side (wishful thinking), pushing a party-side price above its calibrated rate. The partisan tilt is exploitable by fading the over-bought side.",
+    "signal": "partisan_residual = market_price - calibrated_price for a given party label, where calibrated_price comes from cross-cycle calibration of that party-side. Measure tilt magnitude and persistence.",
+    "rule": "When partisan_residual for a side exceeds threshold and persists D days, short that side; hold to resolution or until residual closes. Party label from panel metadata.",
+    "params": {"residual_threshold_cents": [3, 5, 8], "persistence_d": [3, 5], "party_split": ["D", "R"], "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "party", "outcome_won"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "calibration_theta", "granularity": "static", "fields": ["party_bias_theta"], "min_independent_N": "static", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Partisan wishful-thinking spike around partisan-media events",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Partisan motivated-reasoning mispricing fade",
+    "hypothesis": "Motivated buying spikes right after partisan-favorable news (debate, indictment, rally) and fades; conditioning the partisan-residual fade on a news-shock event-time sharpens it.",
+    "signal": "partisan_residual conditioned on a same-day price shock in the party's favor (combine partisan tilt with event-time shock from features_v2).",
+    "rule": "Fade the party-side only when residual spikes coincident with a favorable shock day; exit faster (+T days) capturing the unwind.",
+    "params": {"residual_threshold_cents": [4], "shock_zscore_min": 1.5, "hold_days": [3, 5], "party_split": true},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "party"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Anchoring to prior poll release (sticky-update lag)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Markets anchor to the last salient poll and update slowly when a fresh poll lands; price under-adjusts toward the new poll-implied level for several days (anchoring + insufficient adjustment).",
+    "signal": "anchor_gap = poll_implied_price_new - market_price on poll-release days; update_speed = realized fraction of gap closed over next K days (historically < 1).",
+    "rule": "On a fresh poll that moves poll_implied by > threshold, take a position toward the new poll-implied price; exit as the gap closes or at +K days. Requires poll-release calendar.",
+    "params": {"gap_threshold_cents": [3, 5], "hold_days": [3, 5, 7], "close_fraction_target": 0.7},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "google_trends", "granularity": "daily", "fields": ["poll_release_proxy"], "min_independent_N": "120 races", "on_hand": false},
+      {"name": "fundamentals", "granularity": "daily", "fields": ["poll_implied_price", "poll_release_date"], "min_independent_N": "120 races", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Sunk-cost stale-position carry (no-update staleness fade)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Sunk-cost / inattention: markets with no fresh trades for a stretch hold a stale price that has drifted from fair value (info accumulated elsewhere). The first re-pricing trade jumps toward consensus; fading staleness toward consensus pays.",
+    "signal": "staleness_days = days since last fill (onchain); consensus_gap = consensus_price(features_v2 cross-market consensus) - stale_price.",
+    "rule": "When staleness_days exceeds threshold and |consensus_gap| > band, enter toward consensus at the first liquidity; exit when staleness clears or gap closes.",
+    "params": {"staleness_days_min": [3, 5, 7], "consensus_gap_cents": [3, 5], "hold_days": [3, 5]},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "50 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Salience/lottery overbet fade on attention spikes",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Attention-driven lottery demand: when a longshot candidate suddenly gets attention (search/news spike), naive money piles into the cheap 'lottery ticket', overpricing it; fades after the spike.",
+    "signal": "attention_spike = z-score of Google-Trends or news-volume for the candidate; longshot flag price<0.25; overbet = coincident price jump on the longshot.",
+    "rule": "On attention spike + longshot price jump, SHORT the longshot at open; exit at +T days as attention decays. Without trends data, proxy attention by an abnormal volume spike from onchain fills.",
+    "params": {"attention_zscore_min": [2.0, 2.5], "longshot_max_price": 0.25, "hold_days": [3, 5, 7]},
+    "data_sources": [
+      {"name": "google_trends", "granularity": "daily", "fields": ["candidate_search_index"], "min_independent_N": "80 candidates", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "50 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Salience overbet fade (volume-proxy on-hand variant)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Salience/lottery overbet fade on attention spikes",
+    "hypothesis": "Drop the off-disk trends dependency: use an on-chain abnormal-volume burst on a longshot as the attention proxy, making the strategy fully testable on-hand.",
+    "signal": "vol_burst_z = z-score of hourly size_usdc on the longshot side; trigger on top-decile burst with longshot price<0.25.",
+    "rule": "On a volume-burst into a longshot, short it; exit at +T days. Fully on-hand.",
+    "params": {"vol_burst_pctile": 0.9, "longshot_max_price": 0.25, "hold_days": [3, 5]},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "outcome_won"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Gambler's-fallacy streak reversal fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After a market posts several consecutive up (or down) days, gambler's-fallacy traders bet on a reversal, creating selling/buying pressure against the streak that overshoots; the streak actually continues briefly (or the over-bet reversal must be faded).",
+    "signal": "streak_len = consecutive same-sign daily changes; streak_strength = cumulative move over the streak (resolved_panel).",
+    "rule": "On a streak of length >= L with cumulative move > band, BUY continuation in the streak direction at open (betting against the fallacy reversal crowd); exit at +T days or first reversal day. Both polarities pre-registered.",
+    "params": {"streak_len_min": [3, 4, 5], "cum_move_min_cents": [4, 6], "hold_days": [2, 3], "polarity": ["continue", "reverse"]},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Hot-hand momentum on candidate win-streaks (primaries)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Gambler's-fallacy streak reversal fade",
+    "hypothesis": "Hot-hand bias in sequential primary/caucus contests: after a candidate wins consecutive early states, bettors over-extrapolate momentum into later-state markets, overpricing them -> fade the hot-hand.",
+    "signal": "win_streak = consecutive resolved primary wins for a candidate; later_market_premium = price jump in not-yet-resolved later-state markets following each win.",
+    "rule": "After a 2+ contest win-streak, SHORT the candidate's later-state markets if their premium exceeds a band; hold to those resolutions. Uses primary sequence ordering.",
+    "params": {"win_streak_min": [2, 3], "premium_cents_min": [4, 7], "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "race_type", "resolution_order", "outcome_won"], "min_independent_N": "60 primary markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Boundary probability-weighting carry (near-1)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "CPT probability-weighting distortion harvest (near-certainty)",
+    "hypothesis": "Distinct from the [0.9,0.98] band: the very top boundary [0.95,0.995] carries a persistent discount because traders dislike tying up capital for tiny gains; buying these near-certain favorites and holding to resolution earns the carry net of fees.",
+    "signal": "boundary_carry = (1 - price) annualized over days-to-resolution for price in [0.95,0.995], minus realized loss rate in that bin.",
+    "rule": "Buy favorites with price in [0.95,0.995] and days-to-resolution <= D; hold to resolution; size by carry/fee ratio. Skip if bin loss-rate exceeds carry on discovery split.",
+    "params": {"band": [[0.95, 0.99], [0.95, 0.995]], "max_days_to_res": [30, 45], "hold": "to_resolution", "min_carry_over_fee": 1.5},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "days_to_resolution", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["price", "fee_usd_taker"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Anchoring to entry-price clustering (round-IPO anchor)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Penny-grid clustering anchor fade",
+    "hypothesis": "Markets that open/list at a round price (e.g. 50c default) anchor subsequent trading near that open for an extended period regardless of information; the open-anchor decays and price should be faded toward the cross-market consensus.",
+    "signal": "open_anchor_gap = consensus_price - first_listed_price; anchor_persistence = correlation of current price with listed open over first N days.",
+    "rule": "For young markets (<N days old) still trading within a band of a round open, enter toward consensus_price; exit when price decouples from the open.",
+    "params": {"young_market_days": [7, 14], "open_band_cents": 3, "consensus_gap_cents": [3, 5]},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "list_date"], "min_independent_N": "120 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread"], "min_independent_N": "120 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Loss-aversion asymmetric reaction (down-shock overweight)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Loss aversion: negative shocks to a held favorite trigger panic-selling larger than the information warrants, so down-shocks overreact MORE than up-shocks of equal magnitude; the asymmetry is the edge (buy after down-shocks, not after up-shocks).",
+    "signal": "asym = compare retracement after negative daily shocks vs positive shocks of matched |z|. Trade only the down-shock leg.",
+    "rule": "After a negative shock (z< -k) on a favorite (price>0.5), BUY at next open expecting a stronger snap-back; exit at H days. Do NOT mirror on up-shocks (that's the test of asymmetry).",
+    "params": {"shock_zscore_k": [2.0, 2.5], "favorite_min_price": 0.5, "hold_days": [3, 5, 7], "leg": "down_only"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Anchoring to 50c indecision band (toss-up stickiness fade)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Anchoring to prior poll release (sticky-update lag)",
+    "hypothesis": "Prices near 50c (toss-up) are especially sticky because traders treat 50/50 as a cognitive default; genuine information that should push the price off 50c is under-incorporated, so the first decisive drift off 50c continues.",
+    "signal": "near50_flag = |price - 0.5| < band for >= M days; breakout = first day price exits the band with confirming drift_7d sign.",
+    "rule": "After a long stay in the 50c band, enter in the direction of the breakout drift; exit at +T days or on return to band.",
+    "params": {"band_cents": [3, 5], "min_stay_days": [7, 10], "hold_days": [3, 5], "confirm_with": "drift_7d"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-race contagion overshoot fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When one marquee race moves sharply on national news, correlated down-ballot races over-react in sympathy beyond their true beta to the national signal (representativeness/contagion); the excess sympathetic move reverts.",
+    "signal": "contagion_resid = race_move - beta * national_move, where beta is estimated cross-sectionally on discovery split; flag |contagion_resid| in top decile on a national-shock day.",
+    "rule": "On a national-shock day, fade the contagion residual in the down-ballot race (enter against the excess sympathetic move); exit at +T days as it reverts.",
+    "params": {"national_shock_zscore": [2.0], "resid_pctile": 0.9, "hold_days": [3, 5], "beta_window_d": 60},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "race_type", "geography"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Availability-cascade narrative momentum (news-confirmed drift)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a dominant narrative forms (sustained one-directional news/sentiment), an availability cascade makes traders extrapolate it, producing persistent drift in the narrative direction until it exhausts; ride the cascade then exit on sentiment-velocity rollover.",
+    "signal": "narrative_strength = sustained sign of news/sentiment velocity over W days (GDELT/Trends); price drift aligned with narrative.",
+    "rule": "While narrative_velocity stays same-sign and accelerating, hold a position in the narrative direction; exit when velocity decelerates (second derivative flips). Without alt-data, proxy narrative by sustained drift_30d sign.",
+    "params": {"velocity_window_d": [5, 7], "min_consecutive_d": [4], "exit_on": "velocity_rollover"},
+    "data_sources": [
+      {"name": "google_trends", "granularity": "daily", "fields": ["narrative_index"], "min_independent_N": "80 races", "on_hand": false},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_30d", "drift_7d"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Overconfidence narrow-spread fade (false-precision)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Overconfidence/false-precision: when the cross-market consensus spread collapses (everyone agrees), the market is over-confident and under-prices tail uncertainty; outcomes surprise more often than the tight spread implies, so fade extreme confidence.",
+    "signal": "consensus_spread (features_v2) in bottom decile (very tight) on a favorite; realized surprise rate vs implied.",
+    "rule": "When consensus_spread is abnormally tight and price is extreme (>0.85 or <0.15), take a small contrarian position toward the middle sized to the historical surprise premium; hold to resolution.",
+    "params": {"spread_pctile": [0.1, 0.2], "extreme_price": [[0.85, 1.0], [0.0, 0.15]], "hold": "to_resolution", "size": "surprise_premium"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Round-number profit-taking reversal at quarter marks",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Penny-grid clustering anchor fade",
+    "hypothesis": "At quarter-dollar marks (25c/50c/75c) traders take profits, causing a brief stall/reversal as price approaches from below; price decelerates and pulls back before eventually clearing.",
+    "signal": "approach_to_quarter = price within 2c below a quarter mark with positive drift_7d; deceleration = daily_change shrinking on approach.",
+    "rule": "As price approaches a quarter mark from below with decelerating momentum, take a short-term fade (small short) expecting a pullback; exit at +1-2 days or on clear breakout.",
+    "params": {"quarter_marks": [0.25, 0.5, 0.75], "approach_band_cents": 2, "hold_days": [1, 2]},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Representativeness base-rate-neglect favorite overbet",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Representativeness: bettors judge a 'strong-looking' favorite by surface features (big lead, charisma narrative) and neglect base rates of comparable races flipping, over-pricing such favorites; fade favorites whose price exceeds the empirical base-rate win for their lead-size cohort.",
+    "signal": "base_rate_gap = price - empirical_win_rate(lead_size_bucket, days_to_resolution_bucket), buckets fit on discovery split.",
+    "rule": "When base_rate_gap > threshold (favorite over-priced vs its cohort's historical flip rate), SHORT the favorite; hold to resolution. Cohort calibration on discovery only.",
+    "params": {"gap_threshold_cents": [3, 5, 7], "lead_buckets": "deciles", "dtr_buckets": [30, 90], "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "days_to_resolution", "outcome_won"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Disposition-effect resolution-proximity capitulation reversal",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "Disposition-effect late-favorite holding pressure",
+    "hypothesis": "Very close to resolution, longshot losers finally capitulate and dump positions, briefly over-depressing the longshot below its true (tiny) chance; a short-term bounce follows the capitulation flush.",
+    "signal": "capitulation_flush = abnormal sell volume on the longshot within the final F days plus a sharp price drop; bounce target small.",
+    "rule": "On a final-window capitulation flush in a longshot, take a small mean-reversion long for a quick bounce; exit within 1-2 days. Tiny size given tail risk.",
+    "params": {"final_window_d": [3, 5], "flush_vol_pctile": 0.9, "hold_days": [1, 2], "max_size_usdc": 500},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Cross-domain favorite-longshot calibration transfer (sports->politics)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The favorite-longshot bias has a stable functional shape across betting domains; a CPT weighting curve fit on a high-N external domain (sports/economic markets) transfers to politics, giving a pre-registered, non-overfit bias correction that beats in-sample politics-only fits.",
+    "signal": "transfer_edge = w_external(price) - price, where w_external is the probability-weighting function fit on an external domain, applied to political market prices.",
+    "rule": "Buy/short political markets where transfer_edge sign and magnitude exceed a fee-aware threshold; hold to resolution. The external curve is FROZEN (fit off-domain) to avoid politics overfit.",
+    "params": {"external_curve_source": ["sports", "macro"], "edge_threshold_cents": [3, 5], "hold": "to_resolution", "curve_frozen": true},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["weighting_curve_params"], "min_independent_N": "static", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "calibration_theta", "granularity": "static", "fields": ["theta"], "min_independent_N": "static", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Mere-exposure incumbent/name-recognition overbet fade",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Mere-exposure / name-recognition bias: well-known incumbents or famous names are over-bet relative to fundamentals because familiarity is mistaken for electability; fade the familiarity premium.",
+    "signal": "familiarity_premium = price - fundamentals_implied_price for incumbents/high-name-recognition candidates (incumbency flag + search-volume baseline as recognition proxy).",
+    "rule": "When familiarity_premium exceeds threshold for an incumbent/famous candidate, SHORT that side; hold to resolution. Incumbency flag from panel metadata.",
+    "params": {"premium_threshold_cents": [4, 6], "recognition_proxy": ["incumbent_flag", "search_baseline"], "hold": "to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price", "incumbent_flag", "outcome_won"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "fundamentals", "granularity": "daily", "fields": ["fundamentals_implied_price"], "min_independent_N": "120 races", "on_hand": false},
+      {"name": "google_trends", "granularity": "daily", "fields": ["name_recognition_index"], "min_independent_N": "80 candidates", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  }
+]

@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0.0",
+  "frozen": true,
+  "frozen_at": "2026-06-05",
+  "frozen_before_any_pnl": true,
+  "supersedes": "config/backtest_config.json (v1)",
+  "description": "FROZEN v2 pre-registration config for the election prediction-market EV backtest, built on the UNIFIED leak-free dataset (unify_v2/build_features_v2/verify_v2). The backtester MUST read this file. NOTHING in it depends on realized outcomes. All counts are provable from disk (data/features_v2.parquet, data/market_outcomes_v2.parquet, verified by verify_v2.py exit 0 on 2026-06-05). The headline EV metric is the SKILL-vs-market metric proven in verify_v2.py whose no-skill control (p=m) nets EXACTLY 0 -- it carries NO base-rate floor, which is the v1 defect that this version fixes.",
+
+  "data": {
+    "features_path": "data/features_v2.parquet",
+    "outcomes_path": "data/market_outcomes_v2.parquet",
+    "quotes_path": "data/resolved_markets_v2.parquet",
+    "label_column": "label",
+    "price_column": "decision_price",
+    "market_column": "decision_price",
+    "platform_column": "platform",
+    "cycle_column": "cycle",
+    "office_column": "office",
+    "race_key_column": "race_key",
+    "market_uid_column": "canonical_market_uid",
+    "forbidden_input_columns": ["label", "winner_party", "winner_name", "yes_label", "question"],
+    "allowed_feature_columns": [
+      "days_to_resolution", "decision_price", "consensus_price", "consensus_spread",
+      "drift_7d", "drift_30d", "vol_30d", "n_quotes_30d", "hours_since_quote",
+      "has_fundamentals", "state_pres_margin_prior", "state_pres_margin_prior2",
+      "state_pres_trend_2cyc", "nat_pres_margin_prior", "partisan_lean_vs_nat",
+      "turnout_change", "pres_incumbent_party_D", "is_pres_on_ballot"
+    ],
+    "provable_n": {
+      "real_money_resolved_markets_T7": 815,
+      "real_money_resolved_markets_T1": 912,
+      "real_money_resolved_markets_T30": 660,
+      "unique_canonical_races_total": 940,
+      "play_money_excluded": 3
+    },
+    "unique_races_per_cycle_T7": {"2018": 16, "2019": 4, "2020": 10, "2022": 37, "2023": 3, "2024": 351, "2025": 132, "2026": 262},
+    "unique_races_per_office_T7": {"PRIMARY": 540, "PRESIDENT": 141, "SENATE": 69, "GOVERNOR": 44, "HOUSE": 13, "SENATE_CONTROL": 5, "HOUSE_CONTROL": 3},
+    "real_money_per_platform_T7": {"polymarket": 760, "predictit": 35, "polymarket_gh": 20},
+    "contract_match_corr_T7": 0.8499,
+    "contract_match_corr_band_required": [0.70, 0.90]
+  },
+
+  "leakage_guards": {
+    "assert_as_of_lt_election_date": true,
+    "assert_decision_time_lt_election_date": true,
+    "min_margin_days_required": 1.0,
+    "exclude_play_money_from_real_ev": true,
+    "model_may_not_read_forbidden_input_columns": true,
+    "contract_match_sign_gate": "ASSERT corr(decision_price, label) at T-7 in [+0.70,+0.90] BEFORE any PnL (provable 0.8499). Fixes v1 -0.17 wrong-side bug.",
+    "dedup_gate": "ASSERT max 1 quote per (canonical_market_uid, as_of); max 1 canonical contract per race_key; max 1 label per canonical_market_uid. Fixes v1 contradictory cross-venue dupes.",
+    "base_rate_floor_gate": "The EV metric's no-skill control (p=m) MUST net EXACTLY 0 (|net_ev| < 1e-12). This is asserted in verify_v2.py and re-asserted by the backtester before trusting any positive number. Fixes the v1 placebo failure where buying cheap YES that wins ~80% manufactured fake positive EV."
+  },
+
+  "decision": {
+    "horizons_days": [7, 30, 1],
+    "primary_horizon_days": 7,
+    "secondary_horizons_days": [30, 1],
+    "decision_time_definition": "decision_price = the last leak-free yes_price with as_of <= (election_date - horizon_days). decision_time = that quote's as_of. Every decision_time strictly < election_date (asserted).",
+    "primary_horizon_rationale": "T-7 is the pre-registered primary decision time: late enough for liquid, informative pricing, early enough to be a realistic actionable entry and to avoid the near-resolution price collapse that manufactures fake edge. Headline EV verdict read off T-7. T-30 and T-1 are robustness only."
+  },
+
+  "ev_metric": {
+    "name": "skill_vs_market_edge_proportional",
+    "position": "s = model_p - market_p   (market_p = decision_price)",
+    "gross_pnl_per_bet": "gross = s * (y - market_p)   where y in {0,1} is the resolved label",
+    "fee_term": "fee_cost = fee_roundtrip(platform) * |s|",
+    "net_pnl_per_bet": "net = gross - fee_cost",
+    "no_skill_control": "A no-skill model with model_p == market_p has s == 0, so gross == 0 and net == 0 EXACTLY. The metric therefore measures SKILL relative to the market-implied fair value, NOT the base rate. This is the proven placebo-passing metric from verify_v2.py (control_noskill_net_ev == 0.0).",
+    "rationale": "Bet size is proportional to the model's disagreement with the market (model_p - market_p). PnL is that signed position times the market-relative surprise (y - market_p). A model that simply restates the price earns nothing; only genuine, correctly-signed disagreement with the closing-ish line is rewarded. This is the v2 fix for the v1 base-rate-floor defect."
+  },
+
+  "entry_rule": {
+    "statement": "For each canonical market at the decision horizon: compute model_p from the walk-forward model; set position s = model_p - market_p; bet sized proportional to s (continuous, signed). PnL per the ev_metric. One bet per canonical market per horizon. Optional activation threshold tau on |s| (default 0.0 = always size proportionally).",
+    "sizing": "proportional_to_edge",
+    "activation_thresholds_to_test": [0.00, 0.02, 0.05, 0.10],
+    "primary_activation_threshold": 0.00,
+    "threshold_units": "absolute probability on |s| = |model_p - market_p|; below tau the position is set to 0 (no bet). Primary uses tau=0 so the headline relies on continuous edge-proportional sizing where a no-skill model nets exactly 0.",
+    "one_bet_per_market_per_horizon": true,
+    "price_filter": {"min_market_p": 0.0, "max_market_p": 1.0, "note": "No hard price cutoff; deep-longshot behavior is examined via the favorite-longshot SECONDARY segment instead of excluded, so the favorite-longshot test is unbiased."}
+  },
+
+  "models": {
+    "edge_definition": "s = model_p - market_p (market_p = decision_price). model_p estimates P(label=1) from allowed features only.",
+    "null_model": "market_null",
+    "primary_model": "logit_walkforward",
+    "specifications": [
+      {
+        "name": "market_null",
+        "type": "identity",
+        "model_p": "market_p (decision_price)",
+        "rationale": "Efficient-market null H0: model_p == market_p so s==0 and net==0 EXACTLY. Any candidate must beat this. If only this is supportable, verdict is 'no edge'. This is the no-skill control that MUST net exactly 0."
+      },
+      {
+        "name": "logit_walkforward",
+        "type": "logistic_regression",
+        "inputs": ["decision_price", "consensus_price", "consensus_spread", "drift_7d", "drift_30d", "vol_30d", "n_quotes_30d", "hours_since_quote", "days_to_resolution"],
+        "target": "label",
+        "standardize_inputs": true,
+        "l2_penalty_C_grid": [0.1, 1.0],
+        "rationale": "Price/time/cross-platform logistic model trained strictly walk-forward. decision_price is an input so the model can only ADD information beyond the market price; degenerating to identity reduces it to the null (s->0, net->0)."
+      },
+      {
+        "name": "fundamentals_logit_walkforward",
+        "type": "logistic_regression",
+        "inputs": ["decision_price", "consensus_price", "state_pres_margin_prior", "state_pres_trend_2cyc", "partisan_lean_vs_nat", "nat_pres_margin_prior", "turnout_change", "pres_incumbent_party_D", "is_pres_on_ballot"],
+        "target": "label",
+        "standardize_inputs": true,
+        "l2_penalty_C_grid": [0.1, 1.0],
+        "restricted_to": "has_fundamentals == true (state-level races, 734 rows joined)",
+        "rationale": "Adds MIT/Harvard state-return fundamentals to the price. Robustness model, evaluated only on the fundamentals-joined subset. Reported with the same significance gates; NOT the headline."
+      }
+    ]
+  },
+
+  "fees_and_slippage": {
+    "note": "Fixed, conservative, frozen per-platform constants (no historical spread/volume exists). Applied as fee_roundtrip * |s| per bet (a fraction of the absolute position), matching the proven ev_metric in verify_v2.py. fee=0.015 is the default sensitivity anchor used in verify_v2.",
+    "default_fee_roundtrip": 0.015,
+    "polymarket": {"effective_taker_plus_gas_pct": 0.02, "slippage_pct": 0.01, "fee_roundtrip": 0.03, "source_assumption": "~0% explicit fee; ~2% taker/gas + ~1% slippage."},
+    "polymarket_gh": {"fee_roundtrip": 0.03, "source_assumption": "GitHub 2022-midterm Polymarket trade dump; same cost model as polymarket."},
+    "predictit": {"profit_fee_pct": 0.05, "withdrawal_fee_pct": 0.10, "slippage_pct": 0.01, "fee_roundtrip": 0.06, "source_assumption": "5% profit + 10% withdrawal, simplified to a flat 0.06 drag on |s|. Conservative."},
+    "kalshi": {"taker_fee_pct": 0.01, "slippage_pct": 0.01, "fee_roundtrip": 0.02, "source_assumption": "No usable Kalshi history in the unified set (n_kalshi=0); frozen for completeness only, no Kalshi bets."},
+    "manifold": {"excluded_from_real_ev": true, "rationale": "Play money (3 markets); calibration only, never real-money EV."},
+    "fee_sensitivity_grid": [0.015, 0.03, 0.06]
+  },
+
+  "stake_sizing": {
+    "schemes": [
+      {"name": "flat_proportional", "stake": "s (raw position, edge-proportional)", "rationale": "Primary. Position = s = model_p - market_p directly. A no-skill model nets exactly 0. Headline."},
+      {"name": "fractional_kelly_capped", "kelly_fraction": 0.25, "max_stake_fraction_of_bankroll": 0.05, "use_model_p_for_kelly": true, "rationale": "Quarter-Kelly from model_p vs market_p, HARD-CAPPED at 5% of bankroll per bet. Reported alongside flat_proportional; flat is the headline."}
+    ],
+    "primary_scheme": "flat_proportional"
+  },
+
+  "walk_forward": {
+    "scheme": "leave_one_cycle_out",
+    "ordering": "chronological_by_cycle",
+    "cycles": [2018, 2019, 2020, 2022, 2023, 2024, 2025, 2026],
+    "rule": "For each test cycle C, the model is fit ONLY on cycles strictly earlier than C (expanding window). The earliest cycle (2018) has no training data, so its bets use market_null only (s==0, no fitted edge). No future cycle informs any bet; no within-cycle peeking.",
+    "expanding_window": true,
+    "no_within_cycle_training": true,
+    "earliest_cycle_uses_null_only": true
+  },
+
+  "secondary_segments": {
+    "note": "BOUNDED, pre-registered list. Each segment is a partition of the T-7 provable set into mutually-exclusive cells, evaluated with the SAME ev_metric, the SAME walk-forward model, and the SAME cluster-block bootstrap. Every per-cell positive finding MUST survive the multiple-testing correction below. Nothing here was chosen from outcomes.",
+    "segments": [
+      {"name": "office", "cells": ["PRIMARY", "PRESIDENT", "SENATE", "GOVERNOR", "HOUSE", "SENATE_CONTROL", "HOUSE_CONTROL"], "n_cells": 7},
+      {"name": "horizon", "cells": ["T-30", "T-7", "T-1"], "n_cells": 3},
+      {"name": "favorite_longshot_bucket", "cells": ["longshot_p_lt_0.10", "mid_0.10_to_0.90", "favorite_p_gt_0.90"], "bucket_on": "market_p (decision_price)", "n_cells": 3},
+      {"name": "platform", "cells": ["polymarket", "predictit", "polymarket_gh"], "n_cells": 3}
+    ],
+    "total_secondary_tests": 16,
+    "multiple_testing_correction": {
+      "method": "Benjamini-Hochberg (BH) FDR at q=0.05 as PRIMARY; Bonferroni at alpha=0.05 reported alongside as the conservative cross-check",
+      "family": "all 16 secondary-segment cell tests treated as ONE family (m=16)",
+      "p_value_source": "cluster-block bootstrap one-sided p-value that mean net PnL/bet <= 0 (resample cycles with replacement; see significance)",
+      "decision_rule": "A secondary segment may be claimed as positive-EV ONLY if its BH-adjusted p-value < 0.05 AND its cluster-block-bootstrap 95% CI lower bound > 0. Report the Bonferroni verdict too. A segment that wins only before correction is reported as 'not significant after multiple-testing correction'.",
+      "no_cherry_picking": "The single overall T-7 headline verdict does NOT depend on any segment search. Segments are exploratory and corrected; the primary verdict stands alone."
+    }
+  },
+
+  "significance": {
+    "primary_metric": "mean net PnL per bet (units of s-weighted skill PnL), reported PER CYCLE; NOT pooled into a single naive t-test",
+    "stratification": "per-cycle (2018/2019/2020/2022/2023/2024/2025/2026); per (cycle, platform) where n permits",
+    "ci_method": "cluster-block bootstrap: resample whole cycles WITH REPLACEMENT (block = cycle) to preserve within-cycle outcome clustering; recompute mean net PnL/bet on each resample; 10000 resamples; 95% percentile CI",
+    "bootstrap_resamples": 10000,
+    "bootstrap_block": "cycle",
+    "ci_level": 0.95,
+    "random_seed": 20260605,
+    "placebo_plan": {
+      "control_no_skill": "model_p = market_p -> net EV must equal 0 EXACTLY (assert |EV| < 1e-12). Run BEFORE trusting any positive number.",
+      "label_shuffle_null": "Shuffle the resolved labels y holding (model_p, market_p) fixed, WITHIN each cycle (preserves per-cycle base rate), 2000 shuffles. The true EV must lie OUTSIDE (above) the label-shuffle null band to claim skill. A within-cycle null with non-zero MEAN is the deterministic -E[s*m] drift of the metric, NOT a re-injected base rate (contrast v1 whose null moved with mean(y)).",
+      "seed": 20260605
+    },
+    "decision_rule": "Declare POSITIVE EV only if, at T-7 / primary activation threshold (tau=0) / logit_walkforward / flat_proportional: (a) the no-skill control nets exactly 0, AND (b) the true EV lies above the within-cycle label-shuffle null band, AND (c) the cluster-block-bootstrap 95% CI lower bound on mean net PnL/bet > 0, AND (d) the edge is NOT ~entirely one cycle (leave-one-cycle-out drop must not flip the sign of the CI lower bound). Otherwise report 'no edge after fees' or 'insufficient evidence'.",
+    "not_entirely_one_cycle": "Recompute the headline with each single cycle removed (jackknife by cycle). If removing any one cycle drives the 95% CI lower bound <= 0, the edge is cycle-concentrated and NOT claimed as robust. 2024 is dominant (351 of 815 T-7 races), so this guard is mandatory.",
+    "power_statement": "815 cycle-clustered binary bets across 8 cycles, but 2024 alone is 351 races (mostly Polymarket presidential-primary candidate markets) and the down-ballot/midterm cycles (2018/2020/2022) are small (16/10/37). Effective independent units are closer to the 8 cycle blocks (and far fewer for non-PRIMARY core-electoral races, n=275) than to 815 bets. This design detects only a moderate-to-large net edge; wide CIs and an 'insufficient evidence' verdict are pre-accepted. Stated in advance, not a post-hoc excuse."
+  },
+
+  "outputs": {
+    "per_bet_ledger": "data/backtest_ledger_v2.parquet",
+    "per_cycle_summary": "data/backtest_per_cycle_v2.csv",
+    "per_segment_summary": "data/backtest_segments_v2.csv",
+    "headline_verdict": "data/VERDICT_v2.md"
+  }
+}

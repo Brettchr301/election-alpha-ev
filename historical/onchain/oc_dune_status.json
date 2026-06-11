@@ -1,0 +1,11 @@
+{
+  "collector": "B-dune",
+  "ts": 1780677850,
+  "out": ".\\historical\\onchain\\oc_dune.parquet",
+  "rows": 0,
+  "available": false,
+  "detail": "no DUNE_API_KEY; api.dune.com/query/1/results -> HTTP 401 '{\"error\":\"invalid API Key\"}'",
+  "fills": 0,
+  "markets": 0,
+  "races": 0
+}

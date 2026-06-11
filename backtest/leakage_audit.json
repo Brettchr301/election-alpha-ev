@@ -1,0 +1,91 @@
+{
+  "primary_executed_n": 38,
+  "full_ledger_n": 1476,
+  "A_entry_before_election": {
+    "primary_all_strictly_before": true,
+    "primary_min_margin_days": 7.0,
+    "primary_max_margin_days": 7.0,
+    "primary_median_margin_days": 7.0,
+    "full_ledger_all_strictly_before": true,
+    "full_ledger_min_margin_days": 1.0,
+    "n_bets_with_margin_le_0": 0,
+    "feature_table_all_before": true,
+    "feature_table_min_margin_days": 1.0
+  },
+  "B_no_settlement_in_price": {
+    "primary_price_min": 0.11,
+    "primary_price_max": 0.9695,
+    "primary_price_mean": 0.5010657894736842,
+    "primary_n_price_within_eps_of_0": 0,
+    "primary_n_price_within_eps_of_1": 0,
+    "primary_all_in_filter_band": true,
+    "primary_entry_price_min": 0.03049999999999997,
+    "primary_entry_price_max": 0.647,
+    "primary_round_price_eq_label_rate": 0.3684210526315789,
+    "full_ledger_round_price_eq_label_rate": 0.3875338753387534,
+    "note": "If price were a settlement value it would equal the label after rounding ~100% of the time. A rate near or below 0.5 PROVES the price is NOT a settled outcome."
+  },
+  "C_no_label_or_text_feature": {
+    "logit_inputs": [
+      "decision_price",
+      "drift_7d",
+      "drift_30d",
+      "vol_30d",
+      "n_quotes_30d",
+      "hours_since_quote",
+      "edge_vs_consensus",
+      "dispersion",
+      "n_venues",
+      "days_to_resolution"
+    ],
+    "forbidden_columns": [
+      "contract_label",
+      "outcome",
+      "p_win",
+      "question",
+      "race_type",
+      "state",
+      "winner_name",
+      "winner_party"
+    ],
+    "forbidden_columns_used_as_input": [],
+    "text_or_winner_cols_used_as_input": [],
+    "input_label_correlations": {
+      "decision_price": -0.17084023373293822,
+      "drift_7d": -0.0038774176399053815,
+      "drift_30d": -0.04696425986464086,
+      "vol_30d": 0.2954146998136165,
+      "n_quotes_30d": 0.1407944110906228,
+      "hours_since_quote": -0.035393640782579304,
+      "edge_vs_consensus": -0.19150489365467857,
+      "dispersion": 0.07231405768030473,
+      "n_venues": 0.010410412288038288,
+      "days_to_resolution": -1.5195905230652772e-17
+    },
+    "max_abs_input_corr": 0.2954146998136165,
+    "any_input_corr_ge_0_95": false,
+    "note": "forbidden_columns_used_as_input and text_or_winner_cols_used_as_input MUST be []. No input may correlate >=0.95 with the label (that would be a smuggled outcome)."
+  },
+  "D_no_duplicate_markets": {
+    "primary_n_dup_race_horizon": 10,
+    "primary_dup_race_horizon": {
+      "(30, 7)": 2,
+      "(32, 7)": 2,
+      "(33, 7)": 2,
+      "(34, 7)": 2,
+      "(35, 7)": 2,
+      "(36, 7)": 2,
+      "(37, 7)": 2,
+      "(39, 7)": 2,
+      "(41, 7)": 2,
+      "(42, 7)": 2
+    },
+    "primary_n_dup_market_horizon": 0,
+    "primary_dup_market_horizon": {},
+    "candidate_table_T7_n_dup_race_id": 17,
+    "candidate_table_T7_n_dup_market_id": 0,
+    "primary_unique_market_ids": 38,
+    "primary_unique_race_ids": 28,
+    "note": "One bet per canonical (market_id, horizon). race_id may legitimately repeat ONLY if a race has multiple distinct canonical contracts; flagged for inspection if so."
+  }
+}

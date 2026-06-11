@@ -1,0 +1,11 @@
+{
+  "base": "https://api.elections.kalshi.com/trade-api/v2",
+  "ts": "2026-06-05T11:42:40",
+  "series_total": 2003,
+  "election_series": 261,
+  "settled_markets_found": 58,
+  "events_probed": [],
+  "candlesticks_retrieved": 0,
+  "rows_emitted": 0,
+  "verdict": "Kalshi purges resolved election market objects: 0 settled markets and 0 retrievable candlesticks across all election series. Event shells return 200 with 0 nested markets. NO historical Kalshi election rows available. Reported honestly; not fabricated."
+}

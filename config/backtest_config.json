@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0.0",
+  "frozen": true,
+  "frozen_at": "2026-06-05",
+  "frozen_before_any_pnl": true,
+  "description": "FROZEN pre-registration config for the election prediction-market EV backtest. The backtester MUST read this file. NOTHING in it depends on realized outcomes. Counts are provable from data/features.parquet (verified on disk 2026-06-05).",
+
+  "data": {
+    "features_path": "data/features.parquet",
+    "outcomes_path": "data/market_outcomes.parquet",
+    "quotes_path": "data/resolved_markets.parquet",
+    "label_column": "contract_label",
+    "price_column": "decision_price",
+    "forbidden_input_columns": ["contract_label", "outcome", "p_win", "winner_party", "winner_name", "question", "race_type", "state"],
+    "allowed_feature_columns": [
+      "days_to_resolution", "decision_price", "drift_7d", "drift_30d", "vol_30d",
+      "n_quotes_30d", "hours_since_quote", "consensus_price", "dispersion",
+      "n_venues", "edge_vs_consensus"
+    ],
+    "provable_n_real_money": 73,
+    "play_money_n_calibration_only": 27,
+    "real_money_per_cycle": {"2018": 16, "2019": 4, "2020": 10, "2022": 32, "2024": 11},
+    "real_money_per_cycle_venue": {
+      "2018": {"predictit": 16},
+      "2019": {"predictit": 4},
+      "2020": {"predictit": 10},
+      "2022": {"polymarket": 15, "predictit": 17},
+      "2024": {"polymarket": 5, "predictit": 6}
+    },
+    "label_balance_real": {"YES": 49, "NO": 24}
+  },
+
+  "leakage_guards": {
+    "assert_as_of_lt_election_date": true,
+    "assert_decision_time_lt_election_date": true,
+    "exclude_play_money_from_real_ev": true,
+    "model_may_not_read_forbidden_input_columns": true,
+    "selection_artifact_neutralized": "Bet SIDE and STAKE are chosen only from price/time/cross-venue features and the walk-forward model probability; never from contract_label. The naive 'buy YES at raw price' strategy (mean gross +0.18, 2024 +0.62) is a SELECTION ARTIFACT of the canonical-contract picker and is reported only as a documented null/anti-pattern, never as an edge."
+  },
+
+  "decision": {
+    "horizons_days": [7, 30, 1],
+    "primary_horizon_days": 7,
+    "secondary_horizons_days": [30, 1],
+    "primary_horizon_rationale": "T-7 is the pre-registered primary decision time: late enough for liquid pricing, early enough to be a realistic actionable entry and to avoid the near-resolution price collapse. T-30 and T-1 are reported as robustness checks only; the headline EV verdict is read off T-7."
+  },
+
+  "model": {
+    "edge_definition": "edge = model_p_yes - decision_price, where decision_price is the RAW fillable YES price and model_p_yes is the walk-forward model's estimate of P(contract_label=1). Positive edge -> buy YES; negative edge -> buy NO (i.e. sell YES) at (1 - decision_price).",
+    "specifications": [
+      {
+        "name": "market_null",
+        "type": "identity",
+        "model_p_yes": "decision_price",
+        "rationale": "Efficient-market null: model probability == market price, so edge is always 0 and NO trade ever clears any threshold. This is the H0 against which any candidate model must show a POSITIVE net edge. If only this fires, the answer is 'no edge'."
+      },
+      {
+        "name": "logit_walkforward",
+        "type": "logistic_regression",
+        "inputs": ["decision_price", "drift_7d", "drift_30d", "vol_30d", "n_quotes_30d", "hours_since_quote", "edge_vs_consensus", "dispersion", "n_venues", "days_to_resolution"],
+        "target": "contract_label",
+        "standardize_inputs": true,
+        "l2_penalty_C_grid": [0.1, 1.0],
+        "rationale": "Price/time/cross-venue logistic model. Trained strictly walk-forward (see walk_forward). decision_price is included so the model can only ADD information beyond the market price; a coefficient near identity reduces to the null."
+      },
+      {
+        "name": "consensus_tilt",
+        "type": "rule",
+        "model_p_yes": "clip(decision_price + 0.5 * edge_vs_consensus_sign_adjusted, 0, 1)",
+        "rationale": "Cross-venue disagreement rule: tilt toward the multi-venue consensus when a single venue's price diverges. Pure cross-venue/price signal, no outcome dependence. Reported as a robustness model, not the primary."
+      }
+    ],
+    "primary_model": "logit_walkforward",
+    "null_model": "market_null"
+  },
+
+  "entry_rule": {
+    "statement": "At the decision horizon, compute net_edge = |edge| - fee_roundtrip(platform) - slippage(platform). Place a bet ONLY IF net_edge >= threshold. Side = sign(edge): edge>0 buy YES at decision_price; edge<0 buy NO at (1 - decision_price). One bet per canonical market per horizon. No bet if no usable decision_price (already guaranteed present for all 73).",
+    "edge_thresholds_to_test": [0.00, 0.02, 0.05, 0.08, 0.10],
+    "primary_edge_threshold": 0.05,
+    "threshold_units": "absolute probability (e.g. 0.05 = 5 cents of model-vs-price edge, AFTER fees+slippage are subtracted in net_edge)",
+    "one_bet_per_market_per_horizon": true,
+    "max_price_filter": {"min_decision_price": 0.02, "max_decision_price": 0.98, "rationale": "Avoid deep-longshot/near-certain contracts where fixed cents of edge is unfillable in size and resolution risk dominates."}
+  },
+
+  "fees_and_slippage": {
+    "note": "Fixed, conservative, frozen. No historical spread/volume exists (market_quotes is a single 2026-04 snapshot), so costs are modeled as fixed per-platform constants, NOT data-derived. fee_roundtrip is expressed as a fraction of stake subtracted from gross edge per bet.",
+    "polymarket": {
+      "trading_fee_pct": 0.0,
+      "effective_taker_plus_gas_pct": 0.02,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.03,
+      "source_assumption": "Polymarket charges ~0% explicit trading fee; model ~2% effective taker/gas drag + ~1% slippage = 3% round-trip per bet. Conservative."
+    },
+    "predictit": {
+      "profit_fee_pct": 0.05,
+      "withdrawal_fee_pct": 0.10,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.06,
+      "fee_model": "PredictIt takes 5% of net profit and 10% on withdrawal. Modeled as an effective ~5% haircut on winning-side gross + ~1% slippage; applied as a flat 0.06 round-trip drag on gross edge per bet for the backtest (conservative simplification; exact profit/withdrawal handling documented in PREREGISTRATION.md).",
+      "source_assumption": "PredictIt 10% withdrawal + 5% profit fee."
+    },
+    "kalshi": {
+      "taker_fee_pct": 0.01,
+      "slippage_pct": 0.01,
+      "fee_roundtrip": 0.02,
+      "source_assumption": "Kalshi small taker fee ~1% + 1% slippage. NOTE: no usable Kalshi history retrievable in this dataset (n_kalshi=0); parameters frozen for completeness only."
+    },
+    "manifold": {
+      "excluded_from_real_ev": true,
+      "rationale": "Play money. Used for calibration only, never for real-money EV."
+    }
+  },
+
+  "stake_sizing": {
+    "schemes": [
+      {
+        "name": "flat_unit",
+        "stake": 1.0,
+        "rationale": "1 unit per qualifying bet. Primary, interpretable, robust to Kelly mis-estimation on tiny n."
+      },
+      {
+        "name": "fractional_kelly_capped",
+        "kelly_fraction": 0.25,
+        "max_stake_fraction_of_bankroll": 0.05,
+        "use_model_p_for_kelly": true,
+        "rationale": "Quarter-Kelly using the walk-forward model_p_yes vs the fillable price, HARD-CAPPED at 5% of bankroll per bet. Capped because n is tiny and Kelly on noisy p over-bets. Reported alongside flat_unit; flat_unit is the headline."
+      }
+    ],
+    "primary_scheme": "flat_unit"
+  },
+
+  "walk_forward": {
+    "scheme": "leave_one_cycle_out",
+    "ordering": "chronological_by_cycle",
+    "cycles": [2018, 2019, 2020, 2022, 2024],
+    "rule": "For each test cycle C, the model is fit ONLY on cycles strictly earlier than C (expanding window). Cycle 2018 (earliest) has no training data, so its bets use the market_null model only (no fitted edge). This guarantees no future cycle informs any bet, and no within-cycle peeking.",
+    "expanding_window": true,
+    "no_within_cycle_training": true,
+    "earliest_cycle_uses_null_only": true
+  },
+
+  "significance": {
+    "primary_metric": "mean net PnL per bet (in units), reported PER CYCLE; NOT pooled into a single p-value",
+    "stratification": "per-cycle stratification (2018/2019/2020/2022/2024) and per (cycle, venue) where n permits",
+    "ci_method": "cycle-block bootstrap: resample whole cycles with replacement (block = cycle) to preserve within-cycle outcome clustering; 10000 resamples; 95% percentile CI on mean net PnL per bet",
+    "bootstrap_resamples": 10000,
+    "bootstrap_block": "cycle",
+    "ci_level": 0.95,
+    "random_seed": 20260605,
+    "decision_rule": "Declare POSITIVE EV only if the cycle-block-bootstrap 95% CI lower bound on mean net PnL/bet is > 0 at the primary horizon (T-7), primary threshold (0.05), primary model (logit_walkforward), and primary stake (flat_unit). Otherwise report 'no edge after fees' or 'insufficient evidence'.",
+    "power_statement": "With 73 cycle-clustered binary bets across only 5 cycles (and Polymarket present in just 2 of them), the achieved power detects only a LARGE net edge (~8-12% per bet) at conventional levels. Effective independent units are closer to the 5 cycle blocks than to 73 bets, so wide CIs and an 'insufficient evidence' verdict are expected and acceptable. This is pre-stated, not a post-hoc excuse."
+  },
+
+  "outputs": {
+    "per_bet_ledger": "data/backtest_ledger.parquet",
+    "per_cycle_summary": "data/backtest_per_cycle.csv",
+    "headline_verdict": "data/VERDICT.md"
+  }
+}

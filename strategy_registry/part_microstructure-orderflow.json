@@ -1,0 +1,582 @@
+[
+  {
+    "name": "OFI continuation (Cont-Kukanov signed-flow)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Trade-level signed order-flow imbalance (taker buys minus taker sells, scaled by depth) mechanically pushes price in the flow direction over the next seconds-minutes before mean-reverting; the predictable continuation window is exploitable on illiquid election markets where one informed sweep moves the book.",
+    "signal": "OFI_w = sum over last w trades of sign(side)*size_usdc, normalized by rolling median trade size; sign = +1 taker buy YES, -1 taker sell YES. Use block_ts ordering from oc_primary fills.",
+    "rule": "When |OFI_w| > k * rolling_std(OFI), enter in the sign(OFI) direction at the next available fill price + slippage; hold horizon H then exit. Size proportional to OFI z-score capped at 1 unit. Skip if spread > spread_cap.",
+    "params": {"w_trades": "[10,25,50]", "k": "[1.5,2.0,3.0]", "H_seconds": "[30,120,300]", "spread_cap": "0.03"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "OFI continuation variant: depth-normalized OFI",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "OFI continuation (Cont-Kukanov signed-flow)",
+    "hypothesis": "Normalizing OFI by available depth (rather than median trade size) better captures true price-impact pressure, since the same notional moves price more in a thin book.",
+    "signal": "OFI_depth = sum sign(side)*size_usdc over window / estimated_depth; estimated_depth proxied from trade-size distribution percentile within the market.",
+    "rule": "Enter sign(OFI_depth) when z-score > k; hold H; exit. Same sizing/spread gate as parent.",
+    "params": {"w_trades": "[25,50]", "k": "[2.0,3.0]", "H_seconds": "[60,300]", "depth_proxy_pctile": "[75,90]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "OFI continuation variant: time-decayed OFI (EWMA)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "OFI continuation (Cont-Kukanov signed-flow)",
+    "hypothesis": "Recent flow is more informative than older flow; exponentially weighting signed flow improves the continuation signal vs a flat window.",
+    "signal": "OFI_ewma = EWMA(sign(side)*size_usdc, halflife=tau) over the fill stream.",
+    "rule": "Enter sign(OFI_ewma) when |OFI_ewma| crosses k*std; hold H_seconds; exit on opposite-sign EWMA crossing or timeout.",
+    "params": {"tau_seconds": "[20,60,180]", "k": "[1.5,2.5]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trade-impact reversion (transient impact fade)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A large single taker trade creates transient (not permanent) price impact; the temporary component decays back, so fading immediately after an outsized print captures the reversion if the trade was uninformed liquidity demand.",
+    "signal": "impact = (price_after_trade - price_before_trade); flag trades with size_usdc > q-quantile of market's trade-size distribution AND price_jump > j ticks.",
+    "rule": "On a flagged large trade, take the OPPOSITE side at post-trade price; exit when price retraces frac*impact or after H_seconds. Filter out trades that are part of a multi-trade sweep (cluster within window).",
+    "params": {"size_quantile": "[0.9,0.95,0.99]", "j_ticks": "[2,4]", "retrace_frac": "[0.5,0.7]", "H_seconds": "[120,600]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","outcome_won"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trade-impact reversion variant: informed-filtered (keep uninformed)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Trade-impact reversion (transient impact fade)",
+    "hypothesis": "Reversion only works on UNINFORMED large trades; trades from wallets/sizes historically associated with correct outcomes are informed and should NOT be faded. Conditioning on an informed-proxy removes adverse selection.",
+    "signal": "Same large-trade impact flag, plus informed_proxy = does the trade direction align with eventual outcome_won across the wallet/size cohort historically? Fade only when informed_proxy is low.",
+    "rule": "Fade large uninformed trades (informed_proxy below threshold); skip informed ones. Exit on retrace or timeout.",
+    "params": {"informed_proxy_thresh": "[0.45,0.5,0.55]", "size_quantile": "[0.95,0.99]", "H_seconds": "[300,600]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","outcome_won"],"min_independent_N":"60 markets","on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Sweep-cluster momentum (multi-trade aggression)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A burst of same-side taker trades within a short window (a sweep) signals an informed actor walking the book; price continues in that direction beyond the sweep because the actor has more to execute or others front-run.",
+    "signal": "sweep = >= n consecutive same-side taker fills within T seconds with cumulative size > S_usdc.",
+    "rule": "On sweep completion, enter in the sweep direction at next fill; hold H; trail-stop at frac of move. Size by cumulative sweep notional z-score.",
+    "params": {"n_trades": "[3,5]", "T_seconds": "[10,30]", "S_usdc": "[500,2000]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Sweep-cluster momentum variant: maker-passive harvest",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Sweep-cluster momentum (multi-trade aggression)",
+    "hypothesis": "Rather than chase a sweep as a taker (paying fees+slippage), post passive maker liquidity in the sweep direction just ahead of the book to get filled by follow-on aggression while earning the spread.",
+    "signal": "Same sweep trigger; then place a maker quote 1 tick inside on the sweep side.",
+    "rule": "After sweep, post passive limit at mid +/- 1 tick on sweep side; if filled, hold H or exit on adverse OFI; cancel/repost if not filled within T_quote.",
+    "params": {"n_trades": "[3,5]", "T_seconds": "[10,30]", "quote_offset_ticks": "[1,2]", "T_quote_seconds": "[5,15]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true},
+      {"name":"polymarket_trades_api","granularity":"trade","fields":["timestamp","price","size","maker_taker"],"min_independent_N":"50 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "VPIN toxicity gate for taker entries",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When VPIN (volume-synchronized probability of informed trading) is high, order flow is toxic and contains information; a directional taker should ride flow during high VPIN and avoid mean-reversion trades, while a maker should widen or step away.",
+    "signal": "VPIN = rolling mean over buckets of |V_buy - V_sell| / (V_buy+V_sell), with volume buckets of fixed USDC size; buy/sell classified by bulk-volume (BVC) sign from price changes.",
+    "rule": "If VPIN > tox_hi, enable momentum entries in OFI direction (disable reversion). If VPIN < tox_lo, enable reversion entries. Size scaled inversely to VPIN for makers.",
+    "params": {"bucket_usdc": "[250,1000]", "n_buckets": "[20,50]", "tox_hi": "[0.4,0.5]", "tox_lo": "[0.2]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "VPIN toxicity variant: BVC vs tick-rule classification",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "VPIN toxicity gate for taker entries",
+    "hypothesis": "On-chain fills carry an explicit side, so VPIN built from the true taker side should dominate BVC-approximated VPIN; comparing both quantifies how much the classifier itself drives any apparent edge (a sanity/placebo axis).",
+    "signal": "VPIN_true uses explicit side field; VPIN_bvc uses bulk-volume classification from price changes only.",
+    "rule": "Same gating rule as parent but compute both VPIN variants; trade on VPIN_true, log VPIN_bvc as a control. Edge that only appears under one classifier is suspect.",
+    "params": {"bucket_usdc": "[500]", "n_buckets": "[30]", "tox_hi": "[0.45]", "classifier": "['true','bvc']"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Kyle-lambda estimation + impact-residual fade",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Price impact per unit signed volume (Kyle's lambda) is roughly stable within a market; when an observed trade's price move exceeds lambda*size (excess impact), the surplus is liquidity-driven noise that reverts.",
+    "signal": "Estimate lambda via rolling regression of dPrice on signed_volume; residual_t = dPrice_t - lambda*signed_volume_t.",
+    "rule": "When residual_t > r*std(residual) (over-impact), fade it; when residual indicates under-reaction, continue. Exit on residual decay to 0 or H_seconds.",
+    "params": {"reg_window_trades": "[50,200]", "r": "[1.5,2.5]", "H_seconds": "[120,600]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"60 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Kyle-lambda variant: cross-market lambda regime",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Kyle-lambda estimation + impact-residual fade",
+    "hypothesis": "Lambda scales with inverse liquidity; pooling lambda by market-liquidity bucket gives more stable estimates than per-market rolling fits in thin election markets with few trades.",
+    "signal": "lambda_bucket estimated across markets grouped by total volume tercile; residual computed against bucket lambda.",
+    "rule": "Same fade/continue logic using bucketed lambda; only trade markets with enough trades to trust the bucket assignment.",
+    "params": {"liquidity_buckets": "3", "r": "[2.0]", "min_trades_market": "[30,100]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"80 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Micro-price drift (Stoikov micro-price vs mid)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The micro-price (depth-weighted mid) leads the mid; when micro-price diverges from mid, the mid converges toward micro-price over the next ticks, giving a short-horizon directional edge.",
+    "signal": "micro_price = (bid*ask_size + ask*bid_size)/(bid_size+ask_size); divergence = micro_price - mid.",
+    "rule": "When divergence > d ticks, enter in divergence direction; exit when mid reaches micro-price or H_seconds. Requires top-of-book quotes.",
+    "params": {"d_ticks": "[1,2,3]", "H_seconds": "[15,60]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_l2","granularity":"intraday","fields":["ts","bid","ask","bid_size","ask_size"],"min_independent_N":"40 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Micro-price drift variant: trade-reconstructed micro-price",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Micro-price drift (Stoikov micro-price vs mid)",
+    "hypothesis": "Without an L2 book, a quasi-micro-price can be reconstructed from recent fill prices weighted by trade size and side; its divergence from a trade-VWAP mid may still lead near-term price.",
+    "signal": "pseudo_micro = size-weighted recent fill price split by side; divergence vs short trade-VWAP.",
+    "rule": "Enter on divergence > d; exit on convergence/timeout. Lower-fidelity proxy for the L2 template.",
+    "params": {"window_trades": "[10,30]", "d_ticks": "[2,3]", "H_seconds": "[60,180]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Order-book depth imbalance (OBI) tilt",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When resting depth is heavily skewed (more size on bid than ask), the thin side is easier to push through, so price tends to drift toward the thin side over the next ticks.",
+    "signal": "OBI = (bid_depth_L - ask_depth_L)/(bid_depth_L + ask_depth_L) over top L levels.",
+    "rule": "Enter toward the THIN side when |OBI| > o; exit on H_seconds or OBI flip. Maker variant posts on the thick side to fade.",
+    "params": {"L_levels": "[1,3,5]", "o": "[0.3,0.5]", "H_seconds": "[15,90]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_l2","granularity":"intraday","fields":["ts","bid_depth","ask_depth","levels"],"min_independent_N":"40 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "OBI tilt variant: maker fade-the-thick-side",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Order-book depth imbalance (OBI) tilt",
+    "hypothesis": "Heavy resting depth on one side often reflects passive liquidity that will absorb flow; posting on the thick side and collecting spread can profit when the imbalance is liquidity, not information.",
+    "signal": "Same OBI; act on the THICK side instead of the thin side.",
+    "rule": "When |OBI| > o, post maker quote on thick side; if filled, exit on spread capture or adverse OFI. Opposite directionality to parent for placebo contrast.",
+    "params": {"L_levels": "[3,5]", "o": "[0.5]", "T_quote_seconds": "[10,30]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_l2","granularity":"intraday","fields":["ts","bid_depth","ask_depth"],"min_independent_N":"40 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Quote-fade / flicker (ephemeral-liquidity) detection",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Large quotes that appear and vanish without being traded (spoof-like flicker) signal a manipulated book; after the fake liquidity is pulled, price tends to move away from the side that was spoofed.",
+    "signal": "flicker = quote of size > F appears at level then is canceled within T_cancel without a trade against it; track side and size.",
+    "rule": "On detected pull of large bid-side liquidity, go short (price likely to fall once support vanishes), and vice versa; hold H. Requires L2 add/cancel events.",
+    "params": {"F_usdc": "[1000,5000]", "T_cancel_seconds": "[1,5]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_events","granularity":"intraday","fields":["ts","event_type","price","size","side"],"min_independent_N":"30 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Queue-position fill-probability execution model",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Fill probability and adverse selection depend on queue position; modeling P(fill before adverse move) lets a maker post only when expected maker-reward + spread exceeds expected adverse-selection cost.",
+    "signal": "P_fill estimated from queue depth ahead, arrival rate of same-side takers, and cancel rate; adverse_cost from realized post-fill drift.",
+    "rule": "Post maker quote only when E[spread + fee_rebate]*P_fill > E[adverse_drift]*(1-P_fill); choose level to maximize this. Re-quote as queue evolves.",
+    "params": {"arrival_window_s": "[30,120]", "min_edge_bps": "[20,50]", "requote_s": "[5,15]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_events","granularity":"intraday","fields":["ts","event_type","price","size","side"],"min_independent_N":"30 markets","on_hand": false},
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Avellaneda-Stoikov inventory-aware market making",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Optimal MM reservation price shifts with inventory and time-to-resolution; quoting symmetric spreads around an inventory-skewed reservation price captures spread while bounding directional risk as a binary market converges to 0/1.",
+    "signal": "reservation = mid - q*gamma*sigma^2*(T-t); optimal half-spread from gamma, order-arrival intensity, and remaining time T.",
+    "rule": "Quote bid/ask around reservation price with AS-optimal half-spread; skew quotes by current inventory q; flatten as t->T (resolution) to avoid pin risk.",
+    "params": {"gamma_risk": "[0.01,0.1,1.0]", "sigma_est_window": "[1h,1d]", "inventory_cap": "[1,3]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Avellaneda-Stoikov variant: resolution-clock terminal inventory",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Avellaneda-Stoikov inventory-aware market making",
+    "hypothesis": "Election binaries have a hard resolution date; making the time-decay term use the actual days-to-resolution (not a generic horizon) sharpens the inventory-flattening schedule and reduces pin-at-0/1 losses.",
+    "signal": "Same AS reservation/spread but (T-t) = real days to resolution from market metadata.",
+    "rule": "Identical to parent with the resolution-date clock; force inventory toward 0 in the final D days.",
+    "params": {"gamma_risk": "[0.1]", "flatten_days": "[3,7]", "inventory_cap": "[1,2]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true},
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","resolution_date","outcome"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Adverse-selection-aware spread widening (toxic-flow MM)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Spread should widen exactly when realized post-fill drift (adverse selection) is high; an MM that dynamically widens on rising toxicity avoids being run over by informed flow and tightens when flow is benign.",
+    "signal": "toxicity = EWMA of |post_fill_drift over delta_t| / spread_earned; combine with VPIN.",
+    "rule": "half_spread = base + beta*toxicity; pull quotes entirely if toxicity > kill. Re-tighten as toxicity decays.",
+    "params": {"base_bps": "[20,50]", "beta": "[0.5,2.0]", "kill_thresh": "[0.8]", "drift_dt_s": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Signed taker-flow autocorrelation (flow persistence)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Taker order flow is autocorrelated (order-splitting / herding), so the sign of recent net taker flow predicts the sign of the next interval's net flow and hence short-horizon price drift.",
+    "signal": "rho = lag-1 autocorrelation of interval-bucketed signed taker volume; signal = sign(net_flow_last_bucket) when rho > rho_min.",
+    "rule": "If rho (rolling) > rho_min, enter sign(last bucket net flow); exit at end of next bucket or on flow reversal.",
+    "params": {"bucket_seconds": "[30,120,300]", "rho_min": "[0.1,0.2]", "lookback_buckets": "[20,50]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trade-arrival intensity (Hawkes) burst momentum",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Trade arrivals self-excite (Hawkes); a sudden spike in arrival intensity marks the start of an information event, and price drifts in the direction of the burst's net flow during the high-intensity phase.",
+    "signal": "intensity = EWMA of trade-arrival rate; burst when intensity > mu * baseline; direction = net signed flow during burst.",
+    "rule": "On burst onset, enter sign(net flow); hold while intensity stays elevated; exit when intensity decays below threshold.",
+    "params": {"ewma_halflife_s": "[15,60]", "mu_burst": "[2,4]", "exit_intensity_frac": "[0.5]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Effective-spread / Roll-measure mean reversion",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Bid-ask bounce induces negative serial covariance in trade prices (Roll's measure); after a sequence of same-side bounces price tends to revert by roughly the effective spread, exploitable when the move is bounce not information.",
+    "signal": "Roll_spread = 2*sqrt(-cov(dP_t, dP_{t-1})); flag when consecutive same-direction ticks exceed expected from bounce alone.",
+    "rule": "Fade moves attributable to bounce (small size, alternating sides) up to ~effective spread; skip when accompanied by large net signed volume (information).",
+    "params": {"cov_window_trades": "[30,100]", "max_fade_ticks": "[1,2]", "info_volume_gate": "[1000]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Aggressor-ratio regime (taker buy/sell pressure)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The ratio of aggressive buy volume to total taker volume over a window is a directional pressure gauge; sustained imbalance in aggressor ratio precedes continued drift.",
+    "signal": "aggr_ratio = buy_taker_usdc / (buy_taker_usdc + sell_taker_usdc) over window W.",
+    "rule": "Enter long when aggr_ratio > hi for >= m consecutive buckets; short when < lo; exit on neutralization or H.",
+    "params": {"W_seconds": "[60,300]", "hi": "[0.6,0.7]", "lo": "[0.3,0.4]", "m_buckets": "[2,3]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Aggressor-ratio variant: dollar-weighted vs trade-count",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Aggressor-ratio regime (taker buy/sell pressure)",
+    "hypothesis": "Counting trades vs weighting by USDC notional captures different actors (retail many-small vs whale few-large); the dollar-weighted aggressor ratio should track informed pressure better.",
+    "signal": "aggr_ratio_count (by # trades) vs aggr_ratio_usdc (by notional).",
+    "rule": "Trade on aggr_ratio_usdc thresholds; log aggr_ratio_count as control. Edge present only in count version flags retail-noise.",
+    "params": {"W_seconds": "[120,300]", "hi": "[0.65]", "weighting": "['usdc','count']"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Liquidity-vacuum gap continuation",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a trade clears multiple book levels leaving a price gap (thin replenishment), the new price level is unstable; if no quick refill, price continues into the vacuum rather than reverting.",
+    "signal": "gap = trade walked >= g ticks across levels AND refill_rate (volume replacing pulled levels within T) < refill_min.",
+    "rule": "On low-refill gap, enter in the gap direction; exit on refill detection or H. Contrasts with impact-reversion template (which assumes refill).",
+    "params": {"g_ticks": "[3,5]", "T_refill_s": "[5,15]", "refill_min_frac": "[0.3]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_events","granularity":"intraday","fields":["ts","event_type","price","size","side"],"min_independent_N":"30 markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Realized-vol microstructure spike fade",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Short-horizon realized volatility computed from fills mean-reverts; a sudden RV spike not accompanied by directional net flow is noise/overreaction and price reverts to the pre-spike level.",
+    "signal": "RV = sqrt(sum dP^2) over last W trades; net_flow over same window. Spike = RV > v*median_RV AND |net_flow| low.",
+    "rule": "On non-directional RV spike, fade the last price move toward pre-spike VWAP; exit on reversion or H. If net_flow high, skip (informed).",
+    "params": {"W_trades": "[20,50]", "v": "[2,3]", "net_flow_gate": "[500]", "H_seconds": "[120,600]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-outcome microstructure lead-lag (YES/NO book)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "In a binary market the YES and NO sides should sum to ~1; if aggressive flow hits one outcome's book first, the complementary outcome's price lags and is briefly mispriced, giving a few-second convergence trade.",
+    "signal": "implied_from_yes = 1 - yes_micro; lag_gap = no_micro - implied_from_yes after a YES-side trade burst.",
+    "rule": "When |lag_gap| > tick threshold right after one-sided flow, trade the lagging outcome toward parity; exit on convergence.",
+    "params": {"gap_ticks": "[1,2]", "burst_window_s": "[5,15]", "H_seconds": "[15,60]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","outcome_id"],"min_independent_N":"30 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue microstructure lead-lag (Poly fills -> Kalshi)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket on-chain order flow (faster, crypto-native traders) leads Kalshi quote updates by seconds; signed Poly taker flow predicts the next Kalshi candle's direction before it prints.",
+    "signal": "Poly signed-flow z-score over last W; align to Kalshi candle timestamps; test predictive sign on next Kalshi candle return.",
+    "rule": "When Poly net flow z > k, take same-direction position on Kalshi at next candle open; exit at candle close or H. Lag/fee aware.",
+    "params": {"W_seconds": "[60,300]", "k": "[1.5,2.5]", "kalshi_candle": "1m"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"30 paired markets","on_hand": true},
+      {"name":"kalshi_candles","granularity":"intraday","fields":["ts","open","close","volume"],"min_independent_N":"30 paired markets","on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Fee-tier-aware net-edge taker filter",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Most microstructure 'edges' die after taker fees+slippage; a strategy that only fires when the predicted micro-move exceeds the realized taker fee (from fee_usd_taker) plus modeled slippage survives where gross signals do not.",
+    "signal": "predicted_move (from any OFI/sweep signal) vs cost = fee_usd_taker/size + slippage_model(size, depth).",
+    "rule": "Take the signal trade ONLY if predicted_move > cost * margin; otherwise skip. Wraps other templates as a net-edge gate.",
+    "params": {"margin": "[1.2,1.5,2.0]", "slippage_model": "['linear','sqrt']", "base_signal": "['OFI','sweep','aggr_ratio']"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "First-mover-after-news latency capture",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After a discrete catalyst (debate, primary call), the first wave of taker fills reveals consensus direction within seconds; entering on the leading edge of that first wave beats the slower price adjustment.",
+    "signal": "Detect a regime break = trade-arrival intensity jump + price jump > j after a quiet period; direction = first-wave net flow.",
+    "rule": "On detected catalyst-like break, enter sign(first-wave flow) immediately; hold until intensity normalizes or adverse OFI. Requires aligning to quiet->burst transitions.",
+    "params": {"quiet_window_s": "[300,900]", "jump_ticks": "[3,5]", "first_wave_trades": "[5,15]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"30 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trade-size-distribution shift (whale-onset) detector",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A shift in the trade-size distribution toward larger fills signals institutional/whale entry; the side dominating the upper-tail of size predicts subsequent drift.",
+    "signal": "tail_side = signed net of trades above the 90th size percentile in a rolling window; distribution-shift flag via KS test vs prior window.",
+    "rule": "When size-distribution shifts (KS p < alpha) AND upper-tail net flow is one-sided, enter that side; exit on H or tail neutralization.",
+    "params": {"tail_pctile": "[90,95]", "ks_alpha": "[0.05]", "window_trades": "[100,300]", "H_seconds": "[300,900]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Inter-trade-duration (time-clustering) signal",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Shortening inter-trade durations indicate rising informed activity (ACD-style); combined with flow direction, contracting durations precede directional moves.",
+    "signal": "duration_z = z-score of inter-trade time vs rolling expectation; contraction = duration_z < -c with directional net flow.",
+    "rule": "On duration contraction + one-sided flow, enter that side; exit when durations normalize (duration_z back to 0) or H.",
+    "params": {"c": "[1.0,2.0]", "flow_window_trades": "[10,30]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Maker-rebate spread-capture farming (delta-neutral)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Posting symmetric two-sided quotes to capture spread + any maker incentive, while staying delta-neutral by offsetting filled inventory, earns the spread net of adverse selection if flow is balanced.",
+    "signal": "Quote both sides at mid +/- half_spread; track net inventory and realized adverse drift.",
+    "rule": "Continuously post bid+ask; on a fill, immediately quote tighter on the opposite side to flatten; halt if cumulative adverse drift > stop. P&L = spread captured + rebate - adverse selection - fees.",
+    "params": {"half_spread_bps": "[30,60,100]", "inventory_cap": "[1,2]", "adverse_stop_bps": "[100,200]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Maker-rebate variant: one-sided inventory-building quote",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Maker-rebate spread-capture farming (delta-neutral)",
+    "hypothesis": "When a directional micro-signal is present, skewing to ONLY post on the favorable side both earns spread and accumulates a position aligned with predicted drift, improving on neutral farming.",
+    "signal": "Same two-sided quoting but suppress the side opposing the active OFI/aggr-ratio signal.",
+    "rule": "Post maker only on signal-aligned side; build inventory up to cap; exit inventory on signal decay. Directional MM hybrid.",
+    "params": {"half_spread_bps": "[40,80]", "inventory_cap": "[2,4]", "signal": "['OFI','aggr_ratio']"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Order-flow toxicity placebo (shuffled-side control)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "OFI continuation (Cont-Kukanov signed-flow)",
+    "hypothesis": "A deliberate placebo: if OFI/sweep edges persist when the side labels are randomly shuffled (destroying real flow info but keeping volume/timing structure), the apparent edge is an artifact of overlapping windows or fees, not microstructure.",
+    "signal": "Recompute the parent OFI signal with shuffled side labels; expected to collapse to ~0 if the edge is real.",
+    "rule": "Run the parent rule on shuffled-side data; PROMOTE the real strategy only if real-edge >> placebo-edge under the harness's placebo gate.",
+    "params": {"n_shuffles": "[100,500]", "base_signal": "['OFI','sweep']"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"50 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Resolution-eve pin pressure (terminal microstructure)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "As a market nears resolution with a near-certain outcome (price ~0.92+), residual taker flow into the long-shot side is mostly noise/hedging; fading late long-shot buys captures convergence to the pin.",
+    "signal": "near_pin = price > pin_hi or < pin_lo AND days_to_resolution < D; flag taker buys of the low-probability side.",
+    "rule": "Fade late long-shot taker buys (sell them the long shot / hold the favorite); exit at resolution. Position-cap small; this is a convexity-against-you trade so size tiny.",
+    "params": {"pin_hi": "[0.9,0.95]", "D_days": "[1,3]", "size_cap": "[0.25,0.5]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true},
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","resolution_date","outcome"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Block-time clustering microstructure (chain-mechanic flow)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "On-chain fills cluster within blocks; trades sharing a block_ts can include MEV-ordered/sandwiched flow. Same-block directional clustering distinct from cross-block flow may carry mechanic (not informational) signal that reverts.",
+    "signal": "intra_block_net = signed net flow of fills sharing identical block_ts; compare to inter-block drift.",
+    "rule": "Treat large single-block one-sided clusters as potential mechanic/MEV; fade if not confirmed by subsequent cross-block flow within T; else follow.",
+    "params": {"min_block_cluster_usdc": "[500,2000]", "confirm_T_s": "[12,60]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Spread-state conditional momentum/reversion switch",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Whether flow continues (momentum) or reverts depends on spread state: in wide spreads, fills are informed and continue; in tight spreads, fills are liquidity bounce and revert. A regime switch on spread improves both legs.",
+    "signal": "spread_state = effective spread percentile; OFI signal direction; momentum if wide, reversion if tight.",
+    "rule": "If spread > wide_thresh, follow OFI (momentum); if spread < tight_thresh, fade last move (reversion); else flat. Exit on H.",
+    "params": {"wide_pctile": "[70,80]", "tight_pctile": "[20,30]", "H_seconds": "[60,300]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"60 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Depth-imbalance + OFI confirmation combo",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "Order-book depth imbalance (OBI) tilt",
+    "hypothesis": "Static depth imbalance alone is noisy; requiring OFI (actual executed flow) to confirm the OBI direction filters out passive-only imbalances and raises signal precision.",
+    "signal": "trade only when sign(OBI toward thin) == sign(OFI); both above their thresholds.",
+    "rule": "Enter when OBI and OFI agree on direction; exit on either reversing or H. A confirmation-gated hybrid of two microstructure signals.",
+    "params": {"OBI_o": "[0.4]", "OFI_k": "[2.0]", "H_seconds": "[60,180]"},
+    "data_sources": [
+      {"name":"polymarket_orderbook_l2","granularity":"intraday","fields":["ts","bid_depth","ask_depth"],"min_independent_N":"40 markets","on_hand": false},
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side"],"min_independent_N":"40 markets","on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Intraday-bucket OFI on daily-reconstructed flow (degraded proxy)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "OFI continuation (Cont-Kukanov signed-flow)",
+    "hypothesis": "Where only daily price panels exist (no fills), a crude flow proxy = sign(daily_return)*daily_volume; tests whether ANY microstructure-flavored signal survives at daily granularity (expected to fail, establishing the granularity floor).",
+    "signal": "pseudo_OFI_daily = sign(close_t - close_{t-1}) * volume_t, z-scored across the panel.",
+    "rule": "Enter sign(pseudo_OFI_daily) next day; hold 1 day; exit. Honest degraded-granularity control to show microstructure edges need trade data.",
+    "params": {"z_thresh": "[1.0,2.0]", "hold_days": "[1]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","close","volume"],"min_independent_N":"200 markets","on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  }
+]

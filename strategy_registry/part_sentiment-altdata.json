@@ -1,0 +1,1488 @@
+[
+  {
+    "name": "GTrends search-momentum lead (logistic-residual)",
+    "class": "sentiment",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Voter attention measured by candidate-name search interest leads price by 1-3 days because retail bettors update slowly to attention shifts; a search surge that the price has not yet reflected predicts subsequent drift toward the surging candidate.",
+    "signal": "z = (gtrends_7d_mean(candA) - gtrends_7d_mean(candB)) standardized vs trailing 30d, MINUS the part of that z already explained by an as-of-lagged logistic regression of price-change on past z (residual attention shock).",
+    "rule": "Daily as-of t (Trends only available with provider's reporting lag, enforce >=1d). Train regression of next-day logit-price-change on lagged search-z on the discovery split only. Enter YES on the candidate whose residual search-z>theta; exit at horizon H days or |residual|<theta/2. Size = clip(k*residual, 0, cap). Fee+lag aware; placebo = shuffle search series across races; require lag-sign test (real lag positive, reversed lag null).",
+    "params": {
+      "theta": "[0.75, 1.0, 1.5]",
+      "H": "[2, 3, 5]",
+      "k": "[0.5, 1.0]",
+      "search_geo": "national"
+    },
+    "data_sources": [
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "candidate_query",
+          "interest_index"
+        ],
+        "min_independent_N": "40 races with named candidates",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "GTrends state-geo search-momentum (battleground-weighted)",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "GTrends search-momentum lead (logistic-residual)",
+    "hypothesis": "Aggregating search interest by state DMA and weighting toward the pivotal/closest states sharpens the attention signal for statewide and EC contests because national search mixes in non-decisive geographies.",
+    "signal": "battleground-weighted search-z = sum_s w_s * gtrends_z(candA-candB, state s), with w_s from pre-registered tipping-point weights; residualized vs lagged price as in the template.",
+    "rule": "Same entry/exit/sizing as template but signal aggregated over state-level Trends with fixed weights set on discovery split; weights frozen before holdout.",
+    "params": {
+      "theta": "[0.75, 1.0, 1.5]",
+      "H": "[2, 3, 5]",
+      "weight_scheme": "tipping_point|uniform_swing",
+      "search_geo": "state_DMA"
+    },
+    "data_sources": [
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "candidate_query",
+          "state",
+          "interest_index"
+        ],
+        "min_independent_N": "30 statewide races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "GTrends scandal/negative-query spike fade-the-name",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "GTrends search-momentum lead (logistic-residual)",
+    "hypothesis": "A surge in a candidate's NAME searches paired with negative-modifier queries ('X scandal', 'X resign', 'X indictment') is bad-attention and predicts price DOWN for that candidate, inverting the naive 'attention = good' sign.",
+    "signal": "neg_attention_z = gtrends_z(name + negative_modifiers) - gtrends_z(name + neutral_modifiers); positive => bad attention.",
+    "rule": "Enter SHORT YES (buy NO) on the candidate when neg_attention_z>theta and price has not moved down; exit H days or on reversal. Sign learned & frozen on discovery split. Placebo shuffle + lag-sign.",
+    "params": {
+      "theta": "[1.0, 1.5, 2.0]",
+      "H": "[2, 3]",
+      "neg_modifier_set": "frozen_list"
+    },
+    "data_sources": [
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "query_phrase",
+          "interest_index"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Wikipedia pageview breaking-news jump-detector",
+    "class": "sentiment",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "An abrupt spike in a candidate's English-Wikipedia daily pageviews flags a breaking news event hours before bettors fully price it; the spike itself is direction-agnostic, so it is used as an event-trigger and direction is taken from a concurrent fast signal.",
+    "signal": "pv_ratio = pageviews[t] / rolling_median_28d(pageviews); spike = pv_ratio > S. Direction = sign of same-day cross-venue or order-flow drift over the spike window.",
+    "rule": "When pv_ratio>S AND |trailing 24h price change|<eps (price not yet moved), enter in the direction of the concurrent fast-signal sign; exit at 48h or on mean-revert. Require spike timestamp PRECEDES the price move (Granger-style as-of). Placebo = shuffle pageview series to other races; lag-sign test.",
+    "params": {
+      "S": "[3.0, 4.0, 5.0]",
+      "eps": "[0.02, 0.03]",
+      "exit_h": "[24, 48]"
+    },
+    "data_sources": [
+      {
+        "name": "wikipedia_pageviews",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "article",
+          "views"
+        ],
+        "min_independent_N": "40 named candidates",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Wikipedia edit-activity surge (controversy proxy)",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "Wikipedia pageview breaking-news jump-detector",
+    "hypothesis": "A burst of revisions/reverts on a candidate's Wikipedia page (edit war) is a sharper controversy proxy than raw pageviews and precedes price moves driven by an emerging story.",
+    "signal": "edit_z = z-score of daily revision count incl. reverts vs 28d baseline; controversy = edit_z>E AND revert_share>r.",
+    "rule": "Trigger same as pageview template but use edit_z; direction from concurrent order-flow/cross-venue sign; 48h exit. Same precedence + placebo + lag-sign gates.",
+    "params": {
+      "E": "[2.5, 3.0]",
+      "r": "[0.2, 0.3]",
+      "exit_h": "[24, 48]"
+    },
+    "data_sources": [
+      {
+        "name": "wikipedia_revisions",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "article",
+          "revision_count",
+          "revert_count"
+        ],
+        "min_independent_N": "35",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "35",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Wikipedia A-vs-B relative-attention share momentum",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "Wikipedia pageview breaking-news jump-detector",
+    "hypothesis": "The share of total race pageviews captured by candidate A vs B trends with electoral momentum; rising attention share that price has not tracked predicts drift toward A.",
+    "signal": "attn_share = pv_A/(pv_A+pv_B); d_share = attn_share[t]-attn_share[t-w]; residual vs lagged price-change.",
+    "rule": "Enter YES on the candidate with positive residual d_share>theta; exit H days. Continuous (not event-triggered). Placebo + lag-sign.",
+    "params": {
+      "w": "[5, 7]",
+      "theta": "[0.03, 0.05]",
+      "H": "[3, 5, 7]"
+    },
+    "data_sources": [
+      {
+        "name": "wikipedia_pageviews",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "article",
+          "views"
+        ],
+        "min_independent_N": "40",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "X/Reddit sentiment-velocity lead (debiased)",
+    "class": "sentiment",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The acceleration (2nd derivative) of net-positive social sentiment share for a candidate leads price because crowd mood shifts before retail bettors act; raw level is too noisy/astroturfed, but de-botted velocity carries signal.",
+    "signal": "sent_share = pos/(pos+neg) over candidate mentions (FinBERT/political-tuned classifier); velocity = d/dt z-score(sent_share); computed after removing top-1% highest-volume accounts (bot/astroturf filter).",
+    "rule": "Daily as-of t. Enter YES on candidate when debiased sentiment-velocity z>theta AND price flat over last 24h; exit H days or on reversal. Must survive: (a) removing top-1% volume accounts, (b) lag-sign test, (c) placebo shuffle of sentiment->race. Discovery-fit theta.",
+    "params": {
+      "theta": "[1.0, 1.5]",
+      "H": "[2, 3]",
+      "classifier": "political_finbert",
+      "bot_filter_pct": "1"
+    },
+    "data_sources": [
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "text",
+          "account_id",
+          "candidate_tag"
+        ],
+        "min_independent_N": "30 high-volume races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Reddit prediction-subreddit consensus fade",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "X/Reddit sentiment-velocity lead (debiased)",
+    "hypothesis": "Politically-skewed forecasting subreddits develop one-sided consensus that overshoots; when subreddit sentiment is extreme and one-directional relative to its own history, fade it (contrarian) rather than follow.",
+    "signal": "consensus_extreme = z-score(sent_share) vs that subreddit's trailing baseline; extreme when |z|>2 with low cross-thread disagreement (entropy<H0).",
+    "rule": "When consensus extreme AND price already aligned with the consensus, enter AGAINST the consensus (fade); exit on revert or H days. Per-subreddit lean baseline subtracted. Placebo + lag-sign. Contrarian sign frozen on discovery split.",
+    "params": {
+      "z_extreme": "[2.0, 2.5]",
+      "entropy_max": "[0.4, 0.5]",
+      "H": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "text",
+          "subreddit",
+          "candidate_tag"
+        ],
+        "min_independent_N": "20",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Social mention-volume surge (attention shock, direction-agnostic)",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "X/Reddit sentiment-velocity lead (debiased)",
+    "hypothesis": "Raw mention VOLUME (not sentiment) spiking is an attention shock that precedes elevated price volatility; trade the volatility/straddle direction rather than a directional bet.",
+    "signal": "vol_z = z-score(daily mention count) vs 28d; shock = vol_z>V. Pair with realized vs implied price-move ratio.",
+    "rule": "On volume shock, position for an OUTSIZED price move (buy whichever side is cheaper relative to the implied straddle if such instruments exist; else widen mean-reversion bands and avoid trading into the shock). Tests whether attention shocks raise subsequent |return|. Placebo shuffle.",
+    "params": {
+      "V": "[3.0, 4.0]",
+      "horizon": "[2, 3]"
+    },
+    "data_sources": [
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "candidate_tag",
+          "mention_count"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "News-headline NLP sentiment-shock confirming-wave",
+    "class": "sentiment",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A same-signed multi-day wave of net-negative or net-positive news coverage about a candidate (rising article count + consistent tone) predicts continued drift; a single-day blip does not, so a 'confirming second day' filter separates signal from noise.",
+    "signal": "salience-weighted net headline sentiment per candidate per day (article tone * log(article_count)); confirming-wave = day t and t-1 same sign with rising article count.",
+    "rule": "Enter in the sentiment direction on the confirming (2nd) day; exit after 5 days or on tone reversal. As-of headline timestamps only. Placebo = shuffle headline->race assignment; lag-sign. Discovery-fit thresholds.",
+    "params": {
+      "min_articles": "[5, 10]",
+      "wave_days": "[2, 3]",
+      "exit_d": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "gdelt_news",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "headline",
+          "tone",
+          "candidate_tag"
+        ],
+        "min_independent_N": "35",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "35",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Headline novelty (first-mention) NLP shock",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "News-headline NLP sentiment-shock confirming-wave",
+    "hypothesis": "It is the FIRST appearance of a new named entity/event-frame in coverage that carries surprise; once a frame is recurring it is already priced. Embedding-novelty of headlines isolates genuinely new information.",
+    "signal": "novelty = 1 - max cosine similarity of today's headline embeddings to trailing-14d headline embeddings; shock = high novelty AND non-neutral tone.",
+    "rule": "Enter in tone direction when novelty>q90 of trailing distribution AND tone non-neutral; exit 3-5d. As-of embeddings. Placebo shuffle + lag-sign.",
+    "params": {
+      "novelty_q": "[0.9, 0.95]",
+      "exit_d": "[3, 5]",
+      "embedding_model": "frozen_sentence_encoder"
+    },
+    "data_sources": [
+      {
+        "name": "gdelt_news",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "headline",
+          "tone",
+          "candidate_tag"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "News-tone DISAGREEMENT with price (sentiment-vs-line gap)",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "News-headline NLP sentiment-shock confirming-wave",
+    "hypothesis": "When sustained news tone points one way but the market line points the other, the gap resolves toward the news over a multi-day horizon (slow information diffusion into a thin market).",
+    "signal": "gap = standardized(net_tone_5d) - standardized(logit_price); trade toward tone when |gap|>theta and persistent>=2 days.",
+    "rule": "Enter toward the news-tone side when persistent gap exceeds theta; exit on convergence or 10d. Standardization frozen on discovery split. Placebo + lag-sign.",
+    "params": {
+      "theta": "[1.0, 1.5]",
+      "persist_days": "[2, 3]",
+      "exit_d": "[7, 10]"
+    },
+    "data_sources": [
+      {
+        "name": "gdelt_news",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "net_tone",
+          "candidate_tag"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Polling-release event-study underreaction drift",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a new high-quality poll is released that shifts the polling average, the market underreacts in the first 24-48h and continues drifting in the poll-implied direction (PEAD analog for elections).",
+    "signal": "poll_surprise = new_poll_margin - prior_pollster-house-adjusted average margin (as-of poll release timestamp); only counts pollster-rated >= grade g.",
+    "rule": "On poll release with |surprise|>s, enter in the surprise direction; exit at 48h or on full convergence to the poll-implied move. As-of release timestamps (not field dates). Placebo = shuffle poll->race; lag-sign; cluster by race.",
+    "params": {
+      "s": "[2.0, 3.0]",
+      "min_grade": "[B, A]",
+      "exit_h": "[24, 48]"
+    },
+    "data_sources": [
+      {
+        "name": "polls_release_log",
+        "granularity": "intraday",
+        "fields": [
+          "release_ts",
+          "race",
+          "margin",
+          "pollster_grade"
+        ],
+        "min_independent_N": "50 poll-release events",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Polling-release OVERREACTION fade (single-poll outlier)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Polling-release event-study underreaction drift",
+    "hypothesis": "A single outlier poll causes an overreaction that reverts within days because the market over-weights one noisy poll relative to the average; fade large jumps tied to a single low-grade or partisan-sponsored poll.",
+    "signal": "single_poll_jump = price move within 6h of one poll release that exceeds k * historical per-poll move, AND poll is low-grade or partisan-sponsored.",
+    "rule": "Fade (enter opposite the jump) when the move is driven by one flagged poll and exceeds k*typical; exit on revert or 5d. Sign frozen on discovery split. Placebo + lag-sign.",
+    "params": {
+      "k": "[1.5, 2.0]",
+      "flag": "partisan_or_low_grade",
+      "exit_d": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "polls_release_log",
+        "granularity": "intraday",
+        "fields": [
+          "release_ts",
+          "race",
+          "margin",
+          "pollster_grade",
+          "sponsor"
+        ],
+        "min_independent_N": "40 events",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Poll-aggregate trend slope carry",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Polling-release event-study underreaction drift",
+    "hypothesis": "The SLOPE of the smoothed polling average (momentum of the polls themselves), not individual releases, predicts continued price drift because trending fundamentals persist over weeks.",
+    "signal": "poll_slope = OLS slope of pollster-adjusted average margin over trailing W days (as-of); persistent if same sign over last 2 windows.",
+    "rule": "Enter in slope direction when |slope|>m and persistent; exit on slope flattening or 14d. Walk-forward. Placebo + lag-sign; cluster by race.",
+    "params": {
+      "W": "[10, 14, 21]",
+      "m": "[0.1, 0.2]",
+      "exit_d": "[10, 14]"
+    },
+    "data_sources": [
+      {
+        "name": "polls_release_log",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "race",
+          "adj_avg_margin"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Market-vs-aggregator (538/Silver Bulletin) divergence convergence",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When the market price diverges from a public forecasting model's probability, the gap converges partly toward the model in regimes where the model historically beat the market (e.g. early in a cycle, low-liquidity races).",
+    "signal": "div = P_model(t) - yes_price(t), using model probs published as-of t with reporting lag; persistent when same sign >=2 days.",
+    "rule": "Trade toward the model when |div|>theta and persistent; exit on convergence, resolution, or 21d. Walk-forward to learn WHICH regimes (liquidity, dte) the model beats the market; only trade in qualifying regimes on holdout. Placebo = shuffle model probs across races; cluster by race + by cycle.",
+    "params": {
+      "theta": "[0.05, 0.08, 0.10]",
+      "persist_days": "[2, 3]",
+      "exit_d": "[14, 21]",
+      "regime_filter": "learned"
+    },
+    "data_sources": [
+      {
+        "name": "forecast_model_probs",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "race",
+          "p_model"
+        ],
+        "min_independent_N": "40",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Aggregator-update event drift (model refresh as catalyst)",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Market-vs-aggregator (538/Silver Bulletin) divergence convergence",
+    "hypothesis": "The market reacts with lag to a public model's scheduled/episodic probability UPDATE; the change in the model output (delta_model) leads the price for a short window after each refresh.",
+    "signal": "delta_model = p_model(t) - p_model(t-1) at known refresh timestamps; enter in delta direction if price has not moved as much.",
+    "rule": "On model refresh, if delta_model exceeds d and price under-moved, enter in delta direction; exit 48-72h. As-of refresh timestamps; lag-sign required (model precedes price). Placebo shuffle.",
+    "params": {
+      "d": "[0.02, 0.03]",
+      "exit_h": "[48, 72]"
+    },
+    "data_sources": [
+      {
+        "name": "forecast_model_probs",
+        "granularity": "daily",
+        "fields": [
+          "update_ts",
+          "race",
+          "p_model"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-aggregator consensus-vs-market ensemble divergence",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Market-vs-aggregator (538/Silver Bulletin) divergence convergence",
+    "hypothesis": "A blend of multiple public models (538, Silver Bulletin, Economist, etc.) is a less-noisy reference than any single one; trade only when the ENSEMBLE consensus disagrees with the market AND the models agree among themselves.",
+    "signal": "div = mean_m(p_model_m) - price; agreement = low cross-model std (sd_m < s0); trade only when both gap large and models concur.",
+    "rule": "Enter toward consensus when |div|>theta AND model-dispersion<s0; exit on convergence or 21d. Walk-forward regime filter. Placebo + cluster.",
+    "params": {
+      "theta": "[0.05, 0.08]",
+      "s0": "[0.03, 0.05]",
+      "n_models": "[2, 3, 4]"
+    },
+    "data_sources": [
+      {
+        "name": "forecast_model_probs",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "race",
+          "model_name",
+          "p_model"
+        ],
+        "min_independent_N": "35",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "35",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FEC small-donor momentum lead",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Week-over-week growth in a candidate's UNIQUE small-dollar donor count is a grassroots-enthusiasm signal that leads polling and price because filings reveal organic momentum before it shows in surveys.",
+    "signal": "donor_growth_z = z-score of WoW change in unique itemized+unitemized small-donor count (candA - candB), filing-lag-aware (only data filed-and-available as-of t).",
+    "rule": "Enter YES on the candidate with positive donor_growth_z>theta when price has not moved; exit at horizon H (weeks). Strict receipt/filing-availability as-of. Placebo = shuffle donor series across races; lag-sign; cluster by race + cycle.",
+    "params": {
+      "theta": "[1.0, 1.5]",
+      "H_weeks": "[1, 2, 3]",
+      "donor_cap": "200"
+    },
+    "data_sources": [
+      {
+        "name": "fundamentals",
+        "granularity": "daily",
+        "fields": [
+          "filing_date",
+          "candidate",
+          "unique_small_donors",
+          "net_receipts"
+        ],
+        "min_independent_N": "30 federal races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FEC cash-on-hand / burn-rate advantage carry",
+    "class": "fundamentals",
+    "template_or_variant": "variant",
+    "of_template": "FEC small-donor momentum lead",
+    "hypothesis": "A candidate's cash-on-hand advantage and lower burn rate at quarter-end filings predicts an ad-spending edge in the closing stretch that the market underprices well before resolution.",
+    "signal": "coh_adv = (cash_on_hand_A - cash_on_hand_B)/total; burn = spend/receipts; advantage = high coh_adv AND lower burn.",
+    "rule": "At each FEC report cycle (as-of filing availability), enter YES on the candidate with cash + burn advantage above threshold; hold to next report or resolution. Quarterly cadence; cluster by race; placebo shuffle.",
+    "params": {
+      "coh_thresh": "[0.1, 0.2]",
+      "hold": "to_next_report|to_resolution"
+    },
+    "data_sources": [
+      {
+        "name": "fundamentals",
+        "granularity": "daily",
+        "fields": [
+          "filing_date",
+          "candidate",
+          "cash_on_hand",
+          "disbursements",
+          "receipts"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FEC large-donor / PAC inflow surge (smart-money insider proxy)",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "FEC small-donor momentum lead",
+    "hypothesis": "A surge in MAX-OUT large donors and aligned-PAC independent expenditures signals insider/establishment confidence and leads price more than small-donor noise, because big donors have better private information.",
+    "signal": "large_inflow_z = z-score of WoW max-out donor count + aligned-PAC IE filings (candA-candB), filing-lag-aware.",
+    "rule": "Enter YES on the candidate with large_inflow_z>theta when price flat; exit H weeks. As-of filing availability (IE filings are near-real-time near election). Placebo + lag-sign; cluster.",
+    "params": {
+      "theta": "[1.0, 1.5]",
+      "H_weeks": "[1, 2]",
+      "include_IE": "true"
+    },
+    "data_sources": [
+      {
+        "name": "fundamentals",
+        "granularity": "daily",
+        "fields": [
+          "filing_date",
+          "candidate",
+          "maxout_donors",
+          "pac_ie_amount"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "On-chain betting-volume spike + signed imbalance (informed flow)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A spike in Polymarket trade volume accompanied by a strongly signed YES/NO notional imbalance reflects informed flow that precedes price drift in the imbalance direction; this is testable on-hand from fill-level data.",
+    "signal": "vol_ratio = notional[t]/median_28d(notional); signed_imbalance = (yes_notional - no_notional)/total_notional over the window.",
+    "rule": "When vol_ratio>V AND |signed_imbalance|>q, enter in the imbalance direction; exit at short horizon (hours-1d) or on revert. Within-day lead test (imbalance window strictly precedes return window). Fee-aware via fee_usd_taker. Placebo = shuffle imbalance timestamps; cluster by market.",
+    "params": {
+      "V": "[3.0, 4.0]",
+      "q": "[0.3, 0.4]",
+      "exit_h": "[6, 12, 24]"
+    },
+    "data_sources": [
+      {
+        "name": "polymarket_onchain_fills",
+        "granularity": "trade",
+        "fields": [
+          "block_ts",
+          "price",
+          "size_usdc",
+          "side",
+          "fee_usd_taker",
+          "outcome_won"
+        ],
+        "min_independent_N": "20 liquid markets",
+        "on_hand": true
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "On-chain large-fill (whale) follow within session",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "On-chain betting-volume spike + signed imbalance (informed flow)",
+    "hypothesis": "Unusually large single fills (top-percentile size_usdc) by takers carry information; following the side of whale fills predicts short-horizon drift, testable on-hand.",
+    "signal": "whale_fill = size_usdc > q99 of trailing fill-size distribution; side = fill side; aggregate net whale direction in window.",
+    "rule": "On a whale fill, enter same side; exit at horizon or on revert. Require the fill PRECEDES the measured return. Fee-aware. Placebo = shuffle whale labels; cluster by market.",
+    "params": {
+      "size_q": "[0.99, 0.995]",
+      "exit_h": "[2, 6, 12]"
+    },
+    "data_sources": [
+      {
+        "name": "polymarket_onchain_fills",
+        "granularity": "trade",
+        "fields": [
+          "block_ts",
+          "price",
+          "size_usdc",
+          "side",
+          "fee_usd_taker",
+          "outcome_won"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Betting-volume surge as election-night nowcast trigger",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "On-chain betting-volume spike + signed imbalance (informed flow)",
+    "hypothesis": "On election night, a sudden volume + imbalance surge tracks incoming vote-count results faster than the price fully adjusts, giving a brief informed-flow edge as returns are reported.",
+    "signal": "intra-night vol_ratio + signed_imbalance computed in short rolling windows during the count window only.",
+    "rule": "During the result-reporting window, follow strong signed imbalance on volume surges; very short hold (minutes-hours); stop at full convergence. Restricted to election-night sessions. Fee-aware; placebo within-night shuffle.",
+    "params": {
+      "V": "[3, 5]",
+      "q": "[0.3, 0.5]",
+      "session": "election_night_only"
+    },
+    "data_sources": [
+      {
+        "name": "polymarket_onchain_fills",
+        "granularity": "trade",
+        "fields": [
+          "block_ts",
+          "price",
+          "size_usdc",
+          "side",
+          "fee_usd_taker",
+          "outcome_won"
+        ],
+        "min_independent_N": "10 election-night markets",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Weather-on-turnout differential (close races)",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Adverse election-day weather (heavy precip/cold) in high-density partisan counties differentially depresses one party's turnout; in close races this maps to a small but real probability shift the market does not price 1-3 days out.",
+    "signal": "turnout_shift = sum over counties of (precip/temp forecast deviation) * partisan_density_weight * historical_weather_elasticity; net to a party direction.",
+    "rule": "1-3 days pre-election, if forecast-implied turnout_shift maps to >delta probability for a party AND price unmoved, trade the advantaged party; exit at resolution. Elasticity trained on historical weather x outcomes (discovery split). Restrict to races with margin<m. Placebo = shuffle weather->race; cluster by race + cycle.",
+    "params": {
+      "delta": "[0.02, 0.03]",
+      "margin_max": "[0.1, 0.15]",
+      "lead_days": "[1, 3]"
+    },
+    "data_sources": [
+      {
+        "name": "weather_forecast",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "county",
+          "precip_fcst",
+          "temp_fcst"
+        ],
+        "min_independent_N": "20 close races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Early-vote / mail-ballot return-rate partisan momentum",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Weather-on-turnout differential (close races)",
+    "hypothesis": "Published early-vote and mail-ballot return counts by party registration reveal a turnout edge in real time during the early-vote window that the market prices with lag.",
+    "signal": "ev_party_margin = (returned_ballots_partyA - partyB) vs historical same-day-in-cycle baseline; momentum = rising deviation.",
+    "rule": "During early-vote window, enter toward the party with above-baseline return momentum; exit at resolution or on convergence. As-of published EV reports. Placebo + cluster by state; restrict to states publishing partisan EV data.",
+    "params": {
+      "baseline": "prior_cycle_same_day",
+      "thresh": "[1.0, 1.5] sd",
+      "hold": "to_resolution"
+    },
+    "data_sources": [
+      {
+        "name": "early_vote_reports",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "state",
+          "party",
+          "ballots_returned"
+        ],
+        "min_independent_N": "15 statewide races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "15",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-altdata confluence gate (multi-signal AND)",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Any single alt-data lead (Trends, Wikipedia, social, news, donors) is weak and noisy, but requiring >=K of them to agree in the same direction on the same race-day filters out idiosyncratic noise and may reveal a faint real edge.",
+    "signal": "confluence = count of available alt-signals (search-z, pageview-share, social-velocity, news-tone, donor-growth) with same-sign z>1; trade only when confluence>=K.",
+    "rule": "Enter in the agreed direction when >=K independent alt-signals concur and price is flat; exit H days. Each signal as-of/lag-correct. Placebo = independently shuffle each signal; lag-sign on the composite; cluster by race. Discovery-fit K.",
+    "params": {
+      "K": "[2, 3]",
+      "z_min": "[1.0, 1.5]",
+      "H": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "candidate_query",
+          "interest_index"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "wikipedia_pageviews",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "article",
+          "views"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "candidate_tag",
+          "sentiment"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "gdelt_news",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "net_tone",
+          "candidate_tag"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Alt-data composite regression (learned weights, walk-forward)",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "Cross-altdata confluence gate (multi-signal AND)",
+    "hypothesis": "Instead of a hard AND-gate, a regularized regression of next-H price-change on the panel of as-of alt-data features learns small optimal weights; honestly tagged as the 'compute a fair value, fade the gap' family applied to alt-data features.",
+    "signal": "yhat = elastic-net prediction of H-day forward price-change from [search-z, pageview-share, social-velocity, news-tone, donor-growth, model-divergence]; trade gap between yhat and 0.",
+    "rule": "Walk-forward train elastic-net on discovery split only; enter when predicted move>theta and same sign as features; exit H days. Strict as-of feature construction; no holdout leakage. Placebo = shuffle target; BH-correct across param grid; cluster by race+cycle.",
+    "params": {
+      "alpha": "[0.1, 0.5]",
+      "l1_ratio": "[0.2, 0.5]",
+      "theta": "[0.02, 0.03]",
+      "H": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "features_v2",
+        "granularity": "daily",
+        "fields": [
+          "drift_7d",
+          "drift_30d",
+          "consensus_spread"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      },
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "candidate_query",
+          "interest_index"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "fundamentals",
+        "granularity": "daily",
+        "fields": [
+          "filing_date",
+          "candidate",
+          "unique_small_donors"
+        ],
+        "min_independent_N": "25",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Debate-night attention spike directional fade",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "Wikipedia pageview breaking-news jump-detector",
+    "hypothesis": "Scheduled debates cause a known attention spike (pageviews + search + social) and a sharp same-night price move that overshoots the eventual polling impact, reverting over the following days.",
+    "signal": "debate_overshoot = same-night price move magnitude vs the historical median post-debate net polling shift; spike confirmed by pageview/search surge.",
+    "rule": "Around scheduled debate dates, if the same-night move exceeds k*historical-realized polling impact, fade it; exit 3-5d. Event dates known in advance (calendar). Sign frozen on discovery split. Placebo = shuffle debate->race; cluster.",
+    "params": {
+      "k": "[1.5, 2.0]",
+      "exit_d": "[3, 5]",
+      "window_h": "12"
+    },
+    "data_sources": [
+      {
+        "name": "event_calendar",
+        "granularity": "static",
+        "fields": [
+          "debate_date",
+          "race"
+        ],
+        "min_independent_N": "20 debate events",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Endorsement / news-catalyst event drift",
+    "class": "event-driven",
+    "template_or_variant": "variant",
+    "of_template": "News-headline NLP sentiment-shock confirming-wave",
+    "hypothesis": "Discrete high-salience catalysts (major endorsement, indictment, VP pick, dropout) trigger a step-change the market underreacts to in the first day; tagging the event type lets us condition the direction.",
+    "signal": "event_type detected from NLP entity+frame classifier with a frozen type->sign-prior table; magnitude from article-count burst.",
+    "rule": "On detected catalyst with article burst>b, enter in the type-prior direction; exit 3-5d. As-of detection timestamp PRECEDES the priced move (lag-sign). Placebo = shuffle event->race; cluster by race.",
+    "params": {
+      "b": "[5, 10]",
+      "exit_d": "[3, 5]",
+      "type_table": "frozen"
+    },
+    "data_sources": [
+      {
+        "name": "gdelt_news",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "headline",
+          "entity",
+          "event_frame",
+          "candidate_tag"
+        ],
+        "min_independent_N": "30 catalyst events",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-domain sentiment transfer (sports/econ -> election)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A sentiment/attention edge that is statistically validated in a higher-volume domain (e.g. sports betting attention or macro-news tone) transfers as a calibrated prior to thin election markets; the mechanism (attention underreaction) is domain-general.",
+    "signal": "Fit the alt-data underreaction coefficient on a large non-election corpus, then apply the FROZEN coefficient to election alt-data signals as a prior; election-side signal = transferred prediction.",
+    "rule": "Coefficients fit ONLY on the non-election source domain (no election leakage); apply to election alt-signals; enter when transferred prediction>theta and price flat; exit H. Placebo = shuffle within election test; report whether transfer adds over election-only fit; cluster by race+cycle.",
+    "params": {
+      "source_domain": "sports|macro",
+      "theta": "[0.02, 0.03]",
+      "H": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "domain_tag",
+          "sentiment"
+        ],
+        "min_independent_N": "large source corpus + 20 election races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Manifold-vs-real-money sentiment lead (sharp-weighted)",
+    "class": "sentiment",
+    "template_or_variant": "variant",
+    "of_template": "Market-vs-aggregator (538/Silver Bulletin) divergence convergence",
+    "hypothesis": "Manifold play-money probabilities, weighted toward historically-sharp traders, sometimes lead real-money venues on the same race because Manifold's engaged forecasters react to news faster than retail real-money bettors.",
+    "signal": "manifold_sharp_prob = trader-skill-weighted Manifold implied prob; gap = manifold_sharp_prob - real_money_price; lead when manifold moves first.",
+    "rule": "Enter toward Manifold-sharp prob when gap>theta and Manifold moved BEFORE real money (lag-sign on cross-venue); exit on convergence or H days. Trader-skill weights fit on discovery split. Placebo = shuffle manifold->race; cluster by race.",
+    "params": {
+      "theta": "[0.04, 0.06]",
+      "H": "[2, 3]",
+      "skill_weighted": "true"
+    },
+    "data_sources": [
+      {
+        "name": "manifold_bets",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "market",
+          "prob",
+          "trader_id"
+        ],
+        "min_independent_N": "25 matched markets",
+        "on_hand": false
+      },
+      {
+        "name": "xvenue_panel",
+        "granularity": "daily",
+        "fields": [
+          "ts",
+          "market_id",
+          "venue_a_price",
+          "venue_b_price"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "25",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Incumbency / fundamentals base-rate prior tilt",
+    "class": "fundamentals",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Slow-moving structural fundamentals (incumbency, prior-margin/PVI, generic-ballot environment) define a base-rate prior; when the market price sits far from the fundamentals prior with no news catalyst, it reverts toward the prior.",
+    "signal": "prior = logistic(b0 + b1*incumbent + b2*PVI + b3*generic_ballot), coefficients frozen from historical down-ballot outcomes; gap = prior - price.",
+    "rule": "When |gap|>theta AND no recent news/poll catalyst (quiet regime), enter toward the fundamentals prior; exit on convergence or 21d. Coefficients fit on discovery split / prior cycles only; never on holdout. Placebo = shuffle prior across races; cluster by race+cycle.",
+    "params": {
+      "theta": "[0.06, 0.10]",
+      "quiet_window_d": "[5, 7]",
+      "exit_d": "[14, 21]"
+    },
+    "data_sources": [
+      {
+        "name": "fundamentals",
+        "granularity": "static",
+        "fields": [
+          "race",
+          "incumbent",
+          "PVI",
+          "prior_margin",
+          "generic_ballot"
+        ],
+        "min_independent_N": "40 down-ballot races",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "40",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Overnight/weekend low-attention sentiment fade",
+    "class": "calendar",
+    "template_or_variant": "variant",
+    "of_template": "Social mention-volume surge (attention shock, direction-agnostic)",
+    "hypothesis": "Price moves during thin overnight/weekend sessions, often driven by low-volume social-sentiment bursts, are noisier and mean-revert when full liquidity returns, because they lack informed-flow confirmation.",
+    "signal": "overnight_move = price change during low-volume session; flagged if accompanied by a social spike but NOT by on-chain volume confirmation.",
+    "rule": "Fade an unconfirmed overnight/weekend move (enter opposite) at session reopen; exit intraday or on revert. Session windows fixed by venue clock. On-chain volume used as confirmation filter (on-hand). Placebo shuffle of session labels; cluster by market.",
+    "params": {
+      "session": "overnight|weekend",
+      "min_move": "[0.02, 0.03]",
+      "exit_h": "[6, 12]"
+    },
+    "data_sources": [
+      {
+        "name": "polymarket_onchain_fills",
+        "granularity": "trade",
+        "fields": [
+          "block_ts",
+          "price",
+          "size_usdc",
+          "side",
+          "fee_usd_taker"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      },
+      {
+        "name": "social_firehose",
+        "granularity": "intraday",
+        "fields": [
+          "ts",
+          "candidate_tag",
+          "mention_count"
+        ],
+        "min_independent_N": "20",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "20",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trends-vs-price divergence reversion (attention already priced)",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "GTrends search-momentum lead (logistic-residual)",
+    "hypothesis": "When price has surged FAR beyond what the contemporaneous search-attention level justifies (price up, attention flat or falling), the move is unsupported by attention fundamentals and reverts.",
+    "signal": "support_gap = standardized(logit_price_change_W) - standardized(search_z_change_W); large positive = price ran ahead of attention.",
+    "rule": "When support_gap>theta (price ahead of attention) fade the move; symmetric for negative. Exit on convergence or H days. As-of search; placebo shuffle; lag-sign; cluster by race. Sign frozen on discovery split.",
+    "params": {
+      "W": "[5, 7]",
+      "theta": "[1.0, 1.5]",
+      "H": "[3, 5]"
+    },
+    "data_sources": [
+      {
+        "name": "google_trends",
+        "granularity": "daily",
+        "fields": [
+          "date",
+          "candidate_query",
+          "interest_index"
+        ],
+        "min_independent_N": "30",
+        "on_hand": false
+      },
+      {
+        "name": "resolved_panel_daily",
+        "granularity": "daily",
+        "fields": [
+          "market_id",
+          "date",
+          "yes_price",
+          "outcome"
+        ],
+        "min_independent_N": "30",
+        "on_hand": true
+      }
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

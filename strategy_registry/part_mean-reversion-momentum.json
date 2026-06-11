@@ -1,0 +1,474 @@
+[
+  {
+    "name": "daily_logit_reversion_z",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Daily win-prob moves on thin election markets overshoot due to retail herding/illiquidity; absent new information, large 1-day logit moves partially revert next day (negative serial correlation in logit-returns).",
+    "signal": "r_t = logit(p_t) - logit(p_{t-1}); z_t = r_t / rolling_std(r, win=L). Logit = log(p/(1-p)) clipped to p in [0.02,0.98].",
+    "rule": "Enter at close_t opposite to sign(r_t) when |z_t|>=K. Hold H days, exit at H-close or when logit reverts >=frac*r_t. Size = base / sqrt(rolling_var). Fees+1-day execution lag applied. Skip if move corroborated by national consensus_spread shift (idiosyncratic-only).",
+    "params": {"L": "[10,20,40]", "K": "[1.5,2.0,2.5]", "H": "[1,2,3]", "frac": "[0.5,0.75]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true},
+      {"name":"features_v2","granularity":"daily","fields":["consensus_spread","drift_7d"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "daily_logit_reversion_z_tightK",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "daily_logit_reversion_z",
+    "hypothesis": "Same overshoot mechanism but only extreme tail moves (K>=3) carry exploitable reversion; smaller moves are noise/efficient.",
+    "signal": "Same z_t as daily_logit_reversion_z.",
+    "rule": "Enter opposite sign(r_t) only when |z_t|>=3.0; hold H=2; exit on 60% reversion or H. Idiosyncratic gate on.",
+    "params": {"L": "20", "K": "3.0", "H": "2", "frac": "0.6"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ts_momentum_winprob_trend",
+    "class": "momentum",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Election win-prob exhibits drift: information arrives gradually (polls, fundamentals) so trends in logit-price continue over multi-week horizons (positive serial correlation at long horizons).",
+    "signal": "mom_t = logit(p_t) - logit(p_{t-Lb}) (lookback Lb days). Optionally z-scored by cross-section.",
+    "rule": "At each rebalance, go long-direction = sign(mom_t) when |mom_t|>=thr; hold Hd days then re-evaluate; exit if sign flips. Vol-target sizing. Fees+lag applied. Cross-sectional rank version: long top tercile mom, short bottom.",
+    "params": {"Lb": "[14,30,60]", "thr": "[0.2,0.4,0.6]", "Hd": "[7,14,30]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true},
+      {"name":"features_v2","granularity":"daily","fields":["drift_30d","drift_7d"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ts_momentum_winprob_trend_long_lb",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "ts_momentum_winprob_trend",
+    "hypothesis": "Longer 60-90d trends capture slow fundamentals diffusion and avoid microstructure noise that contaminates short-lookback momentum.",
+    "signal": "mom_t over Lb=90 days of logit-price.",
+    "rule": "Long sign(mom_t) when |mom_t|>=0.5; hold to resolution or 30d cap; vol-target. Lag+fees.",
+    "params": {"Lb": "90", "thr": "0.5", "Hd": "30"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ts_momentum_cross_sectional_rank",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "ts_momentum_winprob_trend",
+    "hypothesis": "Relative-strength momentum across contemporaneous markets is cleaner than absolute since it differences out common market-wide drift/mispricing.",
+    "signal": "Cross-sectional rank of mom_t (Lb=30) within each as_of snapshot across active markets.",
+    "rule": "Long top quintile mom rank, short bottom quintile, equal-weight, rebalance every 7d, hold 14d. Dollar-neutral. Fees+lag. Cluster by cycle for inference.",
+    "params": {"Lb": "30", "quantile": "0.2", "rebal": "7", "Hd": "14"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome","cycle"],"min_independent_N":"250 markets across cycles","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "bollinger_logit_band_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Logit-price oscillates around a slow-moving mean between information shocks; touches of an N-sigma Bollinger band on logit revert toward the moving average (range-bound regime only).",
+    "signal": "ma = SMA(logit(p), W); sd = rolling_std(logit(p), W); upper=ma+m*sd, lower=ma-m*sd. Band position b_t=(logit(p_t)-ma)/(m*sd).",
+    "rule": "When logit(p_t)>=upper enter short-direction; when <=lower enter long-direction. Exit on cross back through ma or after Hmax days. Suppress if ADX-style trend strength on logit exceeds tau (range-only filter). Fees+lag.",
+    "params": {"W": "[10,20,30]", "m": "[1.5,2.0,2.5]", "Hmax": "[5,10]", "tau": "[0.2,0.3]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "bollinger_logit_band_reversion_squeeze",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "bollinger_logit_band_reversion",
+    "hypothesis": "Band touches following a low-volatility squeeze are more likely true overshoots (liquidity-driven) than band touches during expanding vol (info-driven).",
+    "signal": "Same b_t plus bandwidth bw_t=(upper-lower)/ma; squeeze flag if bw_t in bottom pctl of trailing 60d.",
+    "rule": "Take band-touch reversion only when squeeze flag active AND bw not expanding. Exit on ma cross.",
+    "params": {"W": "20", "m": "2.0", "squeeze_pctl": "0.25", "Hmax": "7"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "rsi_logit_overbought_fade",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "An RSI computed on logit-returns captures short-run buying/selling exhaustion; extreme RSI marks crowd-driven overshoot that mean-reverts.",
+    "signal": "RSI_t over period P on logit-returns (Wilder smoothing). Overbought>=70, oversold<=30 (configurable).",
+    "rule": "When RSI>=ob enter short-direction; RSI<=os enter long-direction. Exit when RSI crosses 50 or after Hmax days. Vol-target sizing. Fees+lag. Idiosyncratic gate (skip if consensus_spread confirms move).",
+    "params": {"P": "[7,14]", "ob": "[70,75,80]", "os": "[20,25,30]", "Hmax": "[5,10]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true},
+      {"name":"features_v2","granularity":"daily","fields":["consensus_spread"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "rsi_logit_divergence_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "rsi_logit_overbought_fade",
+    "hypothesis": "Price/RSI divergence (new price extreme not confirmed by RSI extreme) signals weakening momentum and impending reversion more reliably than raw RSI level.",
+    "signal": "Bearish divergence: p_t makes higher high over Lb but RSI_t < RSI at prior high. Bullish analog.",
+    "rule": "Enter reversion on confirmed divergence; exit on RSI 50 cross or Hmax. Lag+fees.",
+    "params": {"P": "14", "Lb": "10", "Hmax": "7"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "breakout_momentum_donchian",
+    "class": "momentum",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When win-prob breaks out of a multi-day price channel it reflects a genuine regime shift (new poll/event) and continues in breakout direction (range-to-trend transition).",
+    "signal": "hi_W = max(p) over W trailing days, lo_W = min(p) over W. Breakout_up if p_t > hi_{W,t-1}; breakout_down if p_t < lo_{W,t-1}.",
+    "rule": "Enter in breakout direction at next close (lag); trailing exit at opposite N-day channel or after Hmax. ATR-on-logit volatility sizing. Fees+lag. Require breakout magnitude > min_gap to avoid micro-noise breaks.",
+    "params": {"W": "[10,20,40]", "exitW": "[5,10]", "min_gap": "[0.01,0.02]", "Hmax": "[14,30]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "breakout_momentum_donchian_volconfirm",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "breakout_momentum_donchian",
+    "hypothesis": "Breakouts accompanied by a volatility/volume expansion are real; breakouts on quiet tape are false and fade.",
+    "signal": "Channel breakout AND rolling logit-vol_t > vol_{trail_median}*mult (or onchain trade-count spike where available).",
+    "rule": "Take breakout only with vol-expansion confirm; otherwise fade (short the breakout) as false-break. Lag+fees.",
+    "params": {"W": "20", "vol_mult": "1.5", "Hmax": "14"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price"],"min_independent_N":"200 markets","on_hand":true},
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc"],"min_independent_N":"60 markets w/ fills","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "post_jump_reversion_decay",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Discrete price jumps (>J in 1-2 days) overshoot the fundamental update and partially retrace once the initiating order flow clears; reversion fraction decays with how informed the jump was.",
+    "signal": "jump_t = p_t - p_{t-d} where |jump_t|>=J. Informed-proxy = coincident consensus_spread / national factor move; reversion target = entry - rho*jump.",
+    "rule": "After a qualifying jump, enter opposite at p_t; target rho fraction retrace, stop if continuation > S, time-stop Hmax. Only trade jumps NOT corroborated by factor move (uninformed overshoot). Fees+lag.",
+    "params": {"J": "[0.04,0.06,0.08]", "d": "[1,2]", "rho": "[0.3,0.5]", "S": "[0.03]", "Hmax": "[3,7]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true},
+      {"name":"features_v2","granularity":"daily","fields":["consensus_spread","drift_7d"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "intraday_jump_reversion_onchain",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "post_jump_reversion_decay",
+    "hypothesis": "At trade/intraday resolution, a single large taker sweep moves price beyond fair value and reverts within hours as makers refill; daily panel hides this.",
+    "signal": "On oc_series fills: intraday price jump over rolling K-trade window driven by one-sided taker notional; deviation from VWAP_pre.",
+    "rule": "After sweep-driven jump >J_intraday, enter opposite at next fill; target VWAP_pre; stop on continuation; time-stop in hours. Net of taker fee_usd. Placebo: shuffle trade signs / lagged-future flow.",
+    "params": {"J_intraday": "[0.03,0.05]", "Kwin": "[20,50]", "hold_hours": "[2,6,12]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker","outcome_won"],"min_independent_N":"60 markets w/ dense fills","on_hand":true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "overnight_drift_session",
+    "class": "momentum",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "US election markets see news (debates, releases, poll drops) cluster in evenings; overnight (close-to-open-equivalent) returns carry directional drift distinct from intraday, exploitable as a session effect.",
+    "signal": "On intraday/trade data: overnight_ret = logit(first_price_next_session) - logit(last_price_prior_session); rolling sign persistence.",
+    "rule": "Position at prior-session close in direction of trailing overnight-drift sign when persistence>=thr; close at next session open. Fees+lag. Cluster by date (common shocks). Placebo: random session boundaries.",
+    "params": {"persist_win": "[5,10,20]", "thr": "[0.55,0.6]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc"],"min_independent_N":"40 markets w/ overnight fills","on_hand":true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "weekend_drift_calendar_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Thin weekend liquidity lets small flow push price off fair value (weekend drift); the dislocation reverts when full liquidity returns Monday.",
+    "signal": "weekend_move = logit(p_Mon_open or Fri_close+) - logit(p_Fri_close); day-of-week tagged from date.",
+    "rule": "If |weekend_move|>=W_thr and Fri->weekend volume low, enter opposite Monday open, exit Mon/Tue close on partial reversion. Fees+lag. Placebo: assign fake weekend tags to weekdays.",
+    "params": {"W_thr": "[0.02,0.03]", "exit_day": "[1,2]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true},
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","size_usdc"],"min_independent_N":"40 markets","on_hand":true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "macd_logit_trend_follow",
+    "class": "momentum",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "MACD crossovers on logit-price detect acceleration/deceleration of the slow information-diffusion trend, providing earlier trend entries than raw lookback momentum.",
+    "signal": "macd = EMA(logit(p),fast) - EMA(logit(p),slow); signal_line = EMA(macd, sig). Histogram h_t = macd - signal_line.",
+    "rule": "Enter long-direction on macd crossing above signal_line (and >0); short-direction on cross below. Exit on opposite cross. Vol-target. Fees+lag.",
+    "params": {"fast": "[8,12]", "slow": "[21,26]", "sig": "[7,9]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ewma_mean_reversion_halflife",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Logit-price is locally an Ornstein-Uhlenbeck-like process between shocks; estimating the OU half-life lets us fade deviations from the EWMA mean scaled to mean-reversion speed.",
+    "signal": "Fit OU on trailing logit window (AR(1) coeff -> half-life HL, long-run mean mu). dev_t = logit(p_t)-mu, scaled by sigma_eq.",
+    "rule": "Enter opposite sign(dev_t) when |dev/sigma_eq|>=K AND estimated HL < HLmax (genuinely reverting regime). Size inversely to HL. Exit on mean touch or 2*HL time-stop. Fees+lag. Skip when AR(1)>=1 (trending/non-stationary).",
+    "params": {"win": "[20,40]", "K": "[1.5,2.0]", "HLmax": "[10,20]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "kalman_trend_state_momentum",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "ts_momentum_winprob_trend",
+    "hypothesis": "A local-level+slope Kalman filter on logit-price separates persistent drift (slope state) from transient noise; trading the filtered slope sign is a cleaner momentum estimate than differenced lookbacks.",
+    "signal": "Kalman state [level, slope]_t from logit(p) observations; trade signal = slope_t with its filtered std.",
+    "rule": "Long sign(slope_t) when slope_t/std_slope >= thr; flat when slope insignificant; re-estimate causally (as_of, no smoothing). Vol-target. Fees+lag.",
+    "params": {"q_slope": "[1e-4,1e-3]", "thr": "[1.0,1.5]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "vol_standardized_idio_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "After removing a common national factor, residual (idiosyncratic) logit-returns mean-revert because race-specific overshoots are liquidity-driven, while factor moves are informational and persist.",
+    "signal": "Regress logit-return on national factor (avg cross-section / consensus_spread change) -> residual e_t; z_e = e_t/EWMA_std(e).",
+    "rule": "Fade sign(e_t) when |z_e|>=K; hold H; exit on residual decay. Explicitly do NOT fade the factor-driven component. Fees+lag. Cluster by cycle.",
+    "params": {"K": "[2.0,2.5]", "H": "[1,2,3]", "factor": "['xsection_mean','consensus_spread']"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome","cycle"],"min_independent_N":"200 markets","on_hand":true},
+      {"name":"features_v2","granularity":"daily","fields":["consensus_spread","drift_7d","drift_30d"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "early_life_drift_continuation",
+    "class": "momentum",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Markets have a life-cycle; a consistent drift sign in the first third of a market's life tends to continue into the middle third as the same fundamentals keep diffusing.",
+    "signal": "Split each market's span into thirds; early_drift = logit(p_end_T1)-logit(p_start_T1), normalized by T1 length; consistency = fraction of T1 days moving same direction.",
+    "rule": "At T2 start, enter sign(early_drift) when |early_drift|>=m AND consistency>=c; hold through T2 (or fixed Hd); exit. Continuation coeff fit on train, applied OOS. Fees+lag.",
+    "params": {"m": "[0.3,0.5]", "c": "[0.6,0.7]", "Hd": "['T2_end',14]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome","life_span"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "late_life_convergence_drift",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "early_life_drift_continuation",
+    "hypothesis": "As resolution nears, prices drift monotonically toward the eventual outcome (favorite-longshot convergence); riding the late-life drift toward extremes is profitable.",
+    "signal": "In final tercile, drift sign of logit toward 0/1; distance-to-bound and trailing drift.",
+    "rule": "In last T3, long sign(trailing_drift) when price already past 0.6/below 0.4 and still drifting outward; hold to resolution. Fees+lag. Guard against look-ahead on resolution date.",
+    "params": {"tercile": "3", "entry_band": "[0.6,0.4]", "min_drift": "0.2"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome","life_span"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "favorite_longshot_meanrev_extreme",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Longshots (p<0.10) are systematically overpriced and favorites (p>0.90) underpriced (favorite-longshot bias); fading recent moves that push price further into the longshot tail captures reversion plus the bias.",
+    "signal": "Tail flag: p_t in extreme band; recent move into-tail = sign(logit-return) pushing toward the biased side.",
+    "rule": "When p_t<lo and just dropped, BUY-back (reversion + sell-the-longshot bias = bet against longshot); when p_t>hi and just rose, fade slightly. Combine with reversion z. Hold H. Fees+lag. Calibrate bias band on train.",
+    "params": {"lo": "[0.05,0.10]", "hi": "[0.90,0.95]", "H": "[3,7]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "post_debate_jump_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "post_jump_reversion_decay",
+    "hypothesis": "Scheduled-event (debate) price jumps are emotional overreactions that partially revert over the following days as snap-judgment sentiment cools and polls underwhelm.",
+    "signal": "Event-window jump in logit over the 1-2 days around a known event date; magnitude vs trailing vol.",
+    "rule": "After event jump >=J, enter opposite, target rho retrace over Hmax days; only on event-tagged dates. Fees+lag. NOTE event-date calendar not on hand -> approximate from largest unexplained jumps; flag as dependent on event_calendar acquisition.",
+    "params": {"J": "[0.04,0.06]", "rho": "[0.4,0.6]", "Hmax": "[3,7]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"100 event-markets","on_hand":true},
+      {"name":"event_calendar","granularity":"static","fields":["event_date","event_type"],"min_independent_N":"100 events","on_hand":false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "intraday_neg_autocorr_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "At trade/intraday frequency, bid-ask bounce and maker rebalancing create negative serial correlation in short-horizon returns (microstructure reversion) exploitable beyond the spread.",
+    "signal": "On fills: r_k over K-trade (or M-minute) bars; estimate lag-1 autocorr; signal = -r_{k-1} when autocorr<0.",
+    "rule": "After an up-bar, lean short next bar (and vice versa) when |r_{k-1}|>spread+fee buffer; tiny size, very short hold; net of taker fee. Only trade if estimated reversion edge > round-trip cost. Placebo: time-reverse bars.",
+    "params": {"bar": "['20trades','5min','15min']", "edge_buffer": "[0.005,0.01]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc","side","fee_usd_taker"],"min_independent_N":"50 markets dense fills","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "momentum_then_reversion_two_speed",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Win-prob shows short-horizon continuation (days, info diffusion) but long-horizon reversion (overpriced trends correct); a two-speed model long short-term momentum and fades stale long-term extension beats either alone.",
+    "signal": "fast_mom = logit return over Ls days; slow_dev = logit(p) - SMA(logit, Lw). Composite = sign(fast_mom) gated by (|slow_dev| not extreme).",
+    "rule": "Enter momentum direction when fast_mom>thr AND slow_dev within band; flip to reversion when slow_dev exceeds outer band (overextended). Hold H. Vol-target. Fees+lag. Both legs share one position book.",
+    "params": {"Ls": "[3,5]", "Lw": "[30,60]", "thr": "[0.2]", "band": "[1.5,2.5]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "atr_channel_trailing_trend",
+    "class": "momentum",
+    "template_or_variant": "variant",
+    "of_template": "breakout_momentum_donchian",
+    "hypothesis": "Trend-following with an ATR-on-logit trailing stop captures sustained win-prob drifts while cutting reversions early, improving the breakout template's risk-adjusted edge.",
+    "signal": "atr_t = EWMA of |logit-return|; entry on N-day high/low break; trailing stop = entry +/- mult*atr ratcheting.",
+    "rule": "Enter on channel break; ratchet ATR trailing stop in trade direction; exit on stop hit. Position size = risk_budget/atr. Fees+lag.",
+    "params": {"W": "[20,40]", "atr_mult": "[2,3]", "risk_budget": "[0.01]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "consensus_spread_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "vol_standardized_idio_reversion",
+    "hypothesis": "When a market's price diverges sharply from cross-venue/consensus mid (consensus_spread spikes) without its own informational cause, the single market reverts toward consensus.",
+    "signal": "consensus_spread feature (own price minus consensus) z-scored over trailing window.",
+    "rule": "When |z(consensus_spread)|>=K, enter toward consensus, exit on spread decay or Hmax. Distinct from static arb: trades the dynamic widening as a reversion signal, not a structural mispricing. Fees+lag.",
+    "params": {"K": "[2.0,2.5]", "Hmax": "[2,5]"},
+    "data_sources": [
+      {"name":"features_v2","granularity":"daily","fields":["consensus_spread"],"min_independent_N":"150 markets","on_hand":true},
+      {"name":"xvenue_panel","granularity":"daily","fields":["venue_a_price","venue_b_price","ts"],"min_independent_N":"80 paired markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "drift_exhaustion_reversal",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "post_jump_reversion_decay",
+    "hypothesis": "A long uninterrupted streak of same-direction daily moves signals exhaustion/crowding; the streak's end marks a local extreme that reverts.",
+    "signal": "streak_len = consecutive days of same-sign logit-return; cumulative streak move M.",
+    "rule": "When streak_len>=S and cumulative |M|>=Mmin and the first opposite-sign day appears, enter reversion at that close; target partial retrace; time-stop. Fees+lag. Placebo: shuffle day order.",
+    "params": {"S": "[4,6]", "Mmin": "[0.05,0.08]", "Hmax": "[5,10]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "primary_to_general_momentum_transfer",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "ts_momentum_winprob_trend",
+    "hypothesis": "Momentum signals calibrated on primary markets transfer to general/down-ballot markets because the underlying overshoot/diffusion behavior is shared microstructure, not race-specific.",
+    "signal": "Same Lb-day logit momentum, but lookback parameters and continuation coefficient estimated on primary-market subset, applied to general/down-ballot subset.",
+    "rule": "Fit ts-momentum thr/Lb on primaries (oc_primary + expanded panel); deploy unchanged on general markets in holdout; measure transfer decay. Fees+lag. Cluster by market type.",
+    "params": {"Lb": "[14,30]", "thr": "[0.3]", "train_segment": "'primaries'", "test_segment": "'general+downballot'"},
+    "data_sources": [
+      {"name":"resolved_markets_expanded","granularity":"daily","fields":["market_id","date","price","outcome","market_type"],"min_independent_N":"primaries+general 250 markets","on_hand":true},
+      {"name":"oc_primary","granularity":"trade","fields":["block_ts","price","size_usdc"],"min_independent_N":"primary fills","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "gap_open_reversion_intraday",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "weekend_drift_calendar_reversion",
+    "hypothesis": "After low-liquidity gaps (first fill of a session far from prior session's last fill), the gap partially fills as liquidity returns (gap-fade), analogous to equity opening-gap reversion.",
+    "signal": "gap_t = logit(first_fill_session) - logit(last_fill_prev_session); gap size vs trailing vol.",
+    "rule": "If |gap|>=g and no overnight news proxy (no large flow), fade the gap toward prior close; exit on gap-fill fraction or session-end. Net taker fee. Placebo: random session boundaries.",
+    "params": {"g": "[0.02,0.04]", "fill_frac": "[0.5]"},
+    "data_sources": [
+      {"name":"polymarket_onchain_fills","granularity":"trade","fields":["block_ts","price","size_usdc"],"min_independent_N":"40 markets w/ session gaps","on_hand":true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "trend_strength_regime_switch",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "momentum_then_reversion_two_speed",
+    "hypothesis": "A regime classifier (trend vs range) decides whether to run momentum or reversion on each market-window, avoiding the failure mode of fading strong trends or chasing in chop.",
+    "signal": "Trend strength T_t = |SMA(logit-return)| / mean(|logit-return|) (Efficiency Ratio / ADX-like) over window.",
+    "rule": "If T_t>=t_hi -> apply breakout_momentum_donchian; if T_t<=t_lo -> apply bollinger_logit_band_reversion; else flat. Causal classification. Fees+lag. One shared book.",
+    "params": {"ER_win": "[14,20]", "t_hi": "[0.4]", "t_lo": "[0.2]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"200 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "vol_targeted_tsmom_portfolio",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "ts_momentum_winprob_trend",
+    "hypothesis": "A volatility-targeted, inverse-vol-weighted portfolio of single-market time-series-momentum positions diversifies idiosyncratic resolution risk and stabilizes the momentum edge across a cycle.",
+    "signal": "Per-market tsmom sign (Lb=30); portfolio weight w_i = sign_i * (target_vol / sigma_i) / N_active.",
+    "rule": "Hold inverse-vol-weighted basket of all active-market tsmom signals; rebalance weekly to target portfolio vol; cap per-market weight. Fees+lag. Cluster-robust (by cycle) CIs on portfolio Sharpe.",
+    "params": {"Lb": "30", "target_vol": "[0.1]", "rebal": "7", "max_w": "[0.1]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome","cycle"],"min_independent_N":"250 markets multi-cycle","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "stochastic_oscillator_reversion",
+    "class": "mean-reversion",
+    "template_or_variant": "variant",
+    "of_template": "rsi_logit_overbought_fade",
+    "hypothesis": "A stochastic oscillator (%K/%D of price within its recent range) flags short-run overbought/oversold extremes and crossovers that mark reversion points distinct from RSI.",
+    "signal": "%K_t = (p_t - lo_W)/(hi_W - lo_W)*100; %D = SMA(%K, d). Overbought %K>=80, oversold<=20.",
+    "rule": "Enter reversion on %K crossing back below 80 (short-dir) / above 20 (long-dir) with %D confirm; exit at midline or Hmax. Fees+lag.",
+    "params": {"W": "[14]", "d": "[3]", "Hmax": "[5,10]"},
+    "data_sources": [
+      {"name":"resolved_panel_daily","granularity":"daily","fields":["market_id","date","price","outcome"],"min_independent_N":"150 markets","on_hand":true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

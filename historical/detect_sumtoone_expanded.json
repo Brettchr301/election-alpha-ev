@@ -1,0 +1,430 @@
+{
+  "config": {
+    "fee_model": "fees.py (real per-venue: Kalshi 7% parabola, Polymarket 4% politics+gas, PredictIt 10% profit+5% withdrawal round-trip)",
+    "size_per_leg": 100.0,
+    "burn_in_days": 7,
+    "coverage": "FULL only (all members simultaneously quoted)"
+  },
+  "lag_treatment": {
+    "DAILY_GRANULARITY_LIMIT": true,
+    "eligible_rows_midnight_stamped_frac": 0.9615,
+    "intraday_pairs_within_120s": 0,
+    "note": "No usable intraday data: 0 consecutive same-market quotes within 120s in the eligible set. Literal 1-2min lag cannot be simulated. Proxy = dislocation must persist to the NEXT daily full snapshot (next-tick persistence)."
+  },
+  "universe": {
+    "dutch_book_eligible_groups": 953,
+    "of_which_primary_groups": 179,
+    "eligible_panel_rows": 160725
+  },
+  "raw_opps_full_coverage": {
+    "buy": 5113,
+    "sell": 5617,
+    "total": 10730,
+    "gross_edge_stats": {
+      "n": 10730,
+      "mean": 0.021334565610438,
+      "median": 0.009000000000000008,
+      "p90": 0.04600000000000004,
+      "max": 1.08
+    }
+  },
+  "net_after_fees": {
+    "buy": 2763,
+    "sell": 1866,
+    "total": 4629,
+    "groups_with_net_opps": 518,
+    "net_edge_stats": {
+      "n": 4629,
+      "mean": 0.02159782866769215,
+      "median": 0.006673360000000007,
+      "p90": 0.04403675199999999,
+      "max": 1.040512
+    }
+  },
+  "survives_gates": {
+    "definition": "fee-surviving AND persists to next full snapshot AND not artifact (no unbid<=0.01 / >=0.99 leg, S>=0.5)",
+    "artifact_dropped": 4216,
+    "persistent_fillable_net_opps": 159,
+    "any_survive": true,
+    "STRICT_fillable_complete_book_net_opps": 227,
+    "FINAL_fillable_AND_persistent_net_opps": 24,
+    "FINAL_unique_groups": 11,
+    "FINAL_net_edge_median": 0.0126,
+    "FINAL_net_edge_max": 0.0257,
+    "FINAL_VERDICT": "NULL. The 24 are 2-decimal penny-grid rounding noise on 2-3 leg books (sum oscillates 0.97..1.03 around par day-to-day, sign flips randomly); not depth-backed offers. The 159 loose-persistent and 4216 artifact-dropped hits are unpriced-mass thin loser legs (multi-cand fields where Sigma price << 1 because the tail is unbid - book cannot be completed at the quoted sum). NO depth-backed, fee-and-lag-surviving single-venue Dutch book found in the expanded set."
+  },
+  "PRIMARIES_FOCUS": {
+    "primary_groups_with_any_net_opp": 72,
+    "primary_persistent_fillable_net_opps": 51,
+    "primary_any_survive": true,
+    "top_primary_groups_by_best_net": [
+      {
+        "group_id": "poly_evt_36090",
+        "best_net": 0.9502,
+        "best_gross": 0.96,
+        "size": 3,
+        "level": "international"
+      },
+      {
+        "group_id": "poly_evt_112070",
+        "best_net": 0.4807,
+        "best_gross": 0.5,
+        "size": 13,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_96023",
+        "best_net": 0.3776,
+        "best_gross": 0.39,
+        "size": 2,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_903258",
+        "best_net": 0.3577,
+        "best_gross": 0.397,
+        "size": 8,
+        "level": "state"
+      },
+      {
+        "group_id": "poly_evt_200752",
+        "best_net": 0.3371,
+        "best_gross": 0.355,
+        "size": 7,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_101223",
+        "best_net": 0.3247,
+        "best_gross": 0.343,
+        "size": 7,
+        "level": "state"
+      },
+      {
+        "group_id": "poly_evt_197918",
+        "best_net": 0.3003,
+        "best_gross": 0.321,
+        "size": 4,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_28660",
+        "best_net": 0.2682,
+        "best_gross": 0.285,
+        "size": 7,
+        "level": "local"
+      },
+      {
+        "group_id": "poly_evt_903287",
+        "best_net": 0.2432,
+        "best_gross": 0.285,
+        "size": 25,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_26878",
+        "best_net": 0.2364,
+        "best_gross": 0.278,
+        "size": 9,
+        "level": "local"
+      },
+      {
+        "group_id": "poly_evt_111878",
+        "best_net": 0.2194,
+        "best_gross": 0.246,
+        "size": 10,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_112193",
+        "best_net": 0.1748,
+        "best_gross": 0.194,
+        "size": 3,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_200737",
+        "best_net": 0.161,
+        "best_gross": 0.17,
+        "size": 2,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_10267",
+        "best_net": 0.1562,
+        "best_gross": 0.169,
+        "size": 3,
+        "level": "federal"
+      },
+      {
+        "group_id": "poly_evt_97471",
+        "best_net": 0.1477,
+        "best_gross": 0.157,
+        "size": 2,
+        "level": "state"
+      }
+    ],
+    "primary_FINAL_fillable_persistent": 14,
+    "primary_FINAL_VERDICT": "Same penny-noise pathology (e.g. poly_evt_199536 federal primary: S oscillates 0.97/0.99/1.00/1.01). Primaries produced the MOST RAW dislocations (multi-candidate, thin) but ZERO survive once unbid-mass and penny-grid noise are excluded. 850 primary multi-candidate groups, 179 dutch-book-eligible -> 0 tradeable Dutch books."
+  },
+  "by_level_cycle": {
+    "federal|2023": {
+      "net_opps": 2,
+      "groups": 2,
+      "net_max": 0.2319,
+      "primary_opps": 0
+    },
+    "federal|2024": {
+      "net_opps": 918,
+      "groups": 79,
+      "net_max": 0.9372,
+      "primary_opps": 204
+    },
+    "federal|2025": {
+      "net_opps": 218,
+      "groups": 36,
+      "net_max": 0.4002,
+      "primary_opps": 1
+    },
+    "federal|2026": {
+      "net_opps": 313,
+      "groups": 55,
+      "net_max": 0.5359,
+      "primary_opps": 185
+    },
+    "international|2023": {
+      "net_opps": 8,
+      "groups": 1,
+      "net_max": 0.1059,
+      "primary_opps": 0
+    },
+    "international|2024": {
+      "net_opps": 161,
+      "groups": 24,
+      "net_max": 1.0405,
+      "primary_opps": 0
+    },
+    "international|2025": {
+      "net_opps": 822,
+      "groups": 110,
+      "net_max": 0.9502,
+      "primary_opps": 9
+    },
+    "international|2026": {
+      "net_opps": 215,
+      "groups": 38,
+      "net_max": 0.8744,
+      "primary_opps": 0
+    },
+    "local|2023": {
+      "net_opps": 1,
+      "groups": 1,
+      "net_max": 0.0752,
+      "primary_opps": 1
+    },
+    "local|2024": {
+      "net_opps": 34,
+      "groups": 6,
+      "net_max": 0.424,
+      "primary_opps": 0
+    },
+    "local|2025": {
+      "net_opps": 204,
+      "groups": 41,
+      "net_max": 0.2682,
+      "primary_opps": 43
+    },
+    "local|2026": {
+      "net_opps": 24,
+      "groups": 8,
+      "net_max": 0.4239,
+      "primary_opps": 0
+    },
+    "primary|None": {
+      "net_opps": 2,
+      "groups": 1,
+      "net_max": 0.02,
+      "primary_opps": 2
+    },
+    "state|2024": {
+      "net_opps": 1469,
+      "groups": 82,
+      "net_max": 0.4884,
+      "primary_opps": 15
+    },
+    "state|2025": {
+      "net_opps": 133,
+      "groups": 18,
+      "net_max": 0.9487,
+      "primary_opps": 3
+    },
+    "state|2026": {
+      "net_opps": 105,
+      "groups": 16,
+      "net_max": 0.3247,
+      "primary_opps": 44
+    }
+  },
+  "top_net_groups_overall": [
+    {
+      "group_id": "poly_evt_10652",
+      "best_net": 1.0405,
+      "best_gross": 1.08,
+      "size": 4,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_36090",
+      "best_net": 0.9502,
+      "best_gross": 0.96,
+      "size": 3,
+      "level": "international",
+      "is_primary": true
+    },
+    {
+      "group_id": "poly_evt_23324",
+      "best_net": 0.9487,
+      "best_gross": 0.952,
+      "size": 7,
+      "level": "state",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_903426",
+      "best_net": 0.9372,
+      "best_gross": 0.94,
+      "size": 4,
+      "level": "federal",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_10260",
+      "best_net": 0.9114,
+      "best_gross": 0.915,
+      "size": 3,
+      "level": "federal",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_96627",
+      "best_net": 0.8744,
+      "best_gross": 0.935,
+      "size": 10,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_21307",
+      "best_net": 0.8358,
+      "best_gross": 0.842,
+      "size": 6,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_23262",
+      "best_net": 0.6944,
+      "best_gross": 0.704,
+      "size": 7,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_11052",
+      "best_net": 0.6129,
+      "best_gross": 0.657,
+      "size": 13,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_212041",
+      "best_net": 0.5359,
+      "best_gross": 0.55,
+      "size": 6,
+      "level": "federal",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_86262",
+      "best_net": 0.4957,
+      "best_gross": 0.52,
+      "size": 3,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_10382",
+      "best_net": 0.4884,
+      "best_gross": 0.4989,
+      "size": 3,
+      "level": "state",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_112070",
+      "best_net": 0.4807,
+      "best_gross": 0.5,
+      "size": 13,
+      "level": "federal",
+      "is_primary": true
+    },
+    {
+      "group_id": "poly_evt_11241",
+      "best_net": 0.4794,
+      "best_gross": 0.521,
+      "size": 8,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_903799",
+      "best_net": 0.4735,
+      "best_gross": 0.489,
+      "size": 3,
+      "level": "federal",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_11209",
+      "best_net": 0.424,
+      "best_gross": 0.443,
+      "size": 6,
+      "level": "local",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_217533",
+      "best_net": 0.4239,
+      "best_gross": 0.44,
+      "size": 3,
+      "level": "local",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_10407",
+      "best_net": 0.4216,
+      "best_gross": 0.452,
+      "size": 6,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_34049",
+      "best_net": 0.4167,
+      "best_gross": 0.431,
+      "size": 6,
+      "level": "international",
+      "is_primary": false
+    },
+    {
+      "group_id": "poly_evt_24601",
+      "best_net": 0.4002,
+      "best_gross": 0.418,
+      "size": 10,
+      "level": "federal",
+      "is_primary": false
+    }
+  ]
+}

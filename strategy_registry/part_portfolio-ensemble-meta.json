@@ -1,0 +1,343 @@
+[
+  {
+    "name": "Fractional-Kelly bankroll sizing over base-signal edge",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Given any base strategy that emits a per-bet estimated win probability p_hat and a market price (implied prob q), the geometric-growth-optimal stake is the Kelly fraction f* = (p_hat*(1-q) - (1-p_hat)*q)/( (1-q) ) on a binary contract. Full Kelly over-bets when p_hat is noisy/miscalibrated; a shrunk fraction lambda*f* (lambda<1) protects against estimation error and turns a coin-flip raw edge into a positive-compounding bankroll path. The META-edge is in SIZING discipline, not signal generation: it should improve risk-adjusted return of ANY base signal without changing its hit rate.",
+    "signal": "For each open bet i: edge_i = p_hat_i - q_i (q_i = net-of-fee implied prob from fill price); kelly_i = (p_hat_i*(1-q_i) - (1-p_hat_i)*q_i)/((1-q_i)*(price spread haircut)); clipped to [0, kelly_cap].",
+    "rule": "Wrap a base signal (e.g. carry, drift, smart-money). For each bet compute kelly_i, take stake_i = lambda * kelly_i * current_bankroll, clipped at kelly_cap*bankroll and at per_race_cap. Reinvest realized PnL into bankroll between resolved races (compounding). Compare terminal log-wealth and Sharpe of fractional-Kelly vs flat-stake of the SAME base bets on discovery split; confirm on holdout. Placebo: shuffle p_hat across bets -> Kelly sizing must NOT beat flat-stake (else sizing is overfitting label leakage).",
+    "params": {"lambda": "[0.10, 0.25, 0.50, 1.0]", "kelly_cap": "[0.02, 0.05, 0.10]", "per_race_cap": "[0.02, 0.05]", "fee_haircut_bps": "[0, 50, 150]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "settle_date"], "min_independent_N": "150 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "fee_usd_taker", "outcome_won"], "min_independent_N": "80 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Drawdown-control overlay (CPPI-style bankroll floor)",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Fractional-Kelly bankroll sizing over base-signal edge",
+    "hypothesis": "A constant-proportion-portfolio-insurance overlay caps total exposure at m*(bankroll - floor) so that no losing streak can breach a hard floor. If base-signal edge is real, CPPI sacrifices a little compounding for a guaranteed survival floor; if base edge is null, CPPI mainly reveals that flat-stake already mean-reverts to the floor (a useful null detector).",
+    "signal": "cushion_t = bankroll_t - floor (floor = floor_frac * peak_bankroll); total_exposure_budget_t = min(m * cushion_t, bankroll_t). Allocate budget across open bets proportional to each bet's Kelly fraction.",
+    "rule": "Each rebalance (per resolved-race batch) set exposure cap = m*cushion, distribute pro-rata to base-signal Kelly weights, never exceed per_race_cap. If cushion <= 0 go flat. Track terminal wealth, max drawdown, and Calmar vs plain fractional-Kelly. Placebo: shuffled labels must collapse to floor.",
+    "params": {"m": "[2, 3, 5]", "floor_frac": "[0.5, 0.7, 0.9]", "per_race_cap": "[0.02, 0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Volatility-targeted stake scaling",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Fractional-Kelly bankroll sizing over base-signal edge",
+    "hypothesis": "Bet variance on a binary at price q is q*(1-q); near-coinflip markets (q~0.5) carry the most per-dollar variance. Scaling stake inversely to realized/forecast bet variance targets a constant portfolio risk budget per period, which should smooth the equity curve and raise Sharpe even when raw edge is unchanged. The meta-claim is risk normalization, not alpha.",
+    "signal": "bet_var_i = q_i*(1-q_i)*price_path_vol_30d_i (price_path_vol from features_v2 drift dispersion); stake_i scaled so sum_i stake_i^2 * bet_var_i = target_vol^2 * bankroll^2.",
+    "rule": "Solve scalar c each rebalance s.t. realized ex-ante portfolio vol = target_vol; stake_i = c * base_weight_i / sqrt(bet_var_i), clipped at per_race_cap. Compare Sharpe vs flat and vs fractional-Kelly on discovery, confirm holdout. Placebo on shuffled outcomes.",
+    "params": {"target_vol": "[0.01, 0.02, 0.04]", "vol_lookback_d": "[14, 30]", "per_race_cap": "[0.02, 0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Correlation-aware simultaneous-race sizing (national-shift block)",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Simultaneous races in one cycle share a latent national/partisan swing factor; their outcomes are strongly positively correlated, so naive per-race Kelly massively over-bets the AGGREGATE because it treats correlated bets as independent. Estimating the cross-race correlation (or a one-factor loading) and Kelly-sizing the JOINT portfolio shrinks total exposure and avoids a single national surprise wiping the book. The meta-edge is correlation accounting; failing to do it is the classic ruin path.",
+    "signal": "Build per-cycle outcome correlation via a one-factor model: outcome_i = beta_i * national_shift + idio_i. Estimate beta_i from how each market's price co-moves with the cross-market average daily price change (consensus). Effective independent N_eff = (sum beta)^2 / sum beta^2. Joint-Kelly stake vector w solves max E[log(1 + w.(outcome-q))] under the estimated covariance.",
+    "rule": "Within each election cycle, group concurrent open markets, estimate beta_i via rolling regression of each market's daily price-return on the equal-weighted market average return, build covariance Sigma = beta beta' * var(national) + diag(idio_var). Solve fractional-Kelly w = lambda * Sigma^{-1} * (p_hat - q), clip to caps, cap total gross at gross_cap. Compare drawdown/ruin-prob vs per-race independent Kelly. Placebo: randomize cycle membership -> correlation benefit must vanish.",
+    "params": {"lambda": "[0.25, 0.5]", "gross_cap": "[0.2, 0.5, 1.0]", "beta_lookback_d": "[14, 30]", "min_concurrent": "[3, 5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "cycle", "date", "price_yes", "outcome_won"], "min_independent_N": "6 cycles x 8 concurrent races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Hierarchical risk-parity across simultaneous races",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Correlation-aware simultaneous-race sizing (national-shift block)",
+    "hypothesis": "Instead of inverting a noisy outcome covariance (which is unstable with few races), cluster concurrent markets by price-comovement (tight/swing states, safe seats) and allocate risk top-down via hierarchical risk parity (HRP). HRP avoids Sigma^{-1} instability and should give more robust correlation-aware sizing than full joint-Kelly when N_concurrent is small.",
+    "signal": "Distance d_ij = sqrt(0.5*(1 - corr(return_i, return_j))); single-linkage tree; recursive bisection allocating inverse-variance within clusters. Output weights w_HRP per concurrent market.",
+    "rule": "Per cycle, cluster concurrent markets, compute w_HRP, scale by base-signal edge sign and lambda, clip to caps. Compare stability (turnover) and drawdown vs joint-Kelly. Placebo: shuffle returns within cycle.",
+    "params": {"linkage": "['single', 'ward']", "lambda": "[0.25, 0.5]", "corr_lookback_d": "[14, 30]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "cycle", "date", "price_yes", "outcome_won"], "min_independent_N": "6 cycles x 8 concurrent races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Regime-switching allocation (calm vs volatile vs election-night)",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Different base strategies earn their edge in different regimes: carry/mean-reversion works in CALM low-vol drift; momentum/event-driven works in VOLATILE news-shock windows; microstructure/flow works in the ELECTION-NIGHT settlement scramble. A regime classifier that routes capital to the regime-appropriate sub-strategy should beat any single static allocation. The meta-edge is conditional routing, not new signal.",
+    "signal": "regime_t classified from observable, lag-safe features: realized 7d price-dispersion across the market panel, consensus_spread level, and days_to_settle bucket (>30d=calm horizon, <=7d=settlement, election-eve window flag). State = argmax of a 3-state HMM/threshold rule on (panel_vol_7d, consensus_spread, days_to_settle).",
+    "rule": "Map each regime to a fixed roster of base sub-strategies with regime-specific weights (e.g. calm->{carry 0.6, mean-rev 0.4}; volatile->{momentum 0.5, event 0.5}; night->{microstructure 0.7, smart-money 0.3}). At each step classify regime using ONLY data up to t-lag, allocate accordingly, size by fractional-Kelly within roster. Backtest vs best static single-strategy and vs equal-weight blend. Placebo: randomly permute regime labels -> routing edge must die.",
+    "params": {"regime_model": "['threshold', 'hmm3']", "panel_vol_window_d": "[7, 14]", "lag_days": "[1, 2]", "night_window_h": "[24, 48]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "settle_date"], "min_independent_N": "200 markets across multiple cycles", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "fee_usd_taker"], "min_independent_N": "40 markets with night coverage", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Volatility-regime gate (trade only in low-dispersion windows)",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Regime-switching allocation (calm vs volatile vs election-night)",
+    "hypothesis": "Many base edges (esp. carry and beat-the-line) are an illusion that disappears in high-vol news windows where the price is moving for a real reason. A simple binary gate that SUPPRESSES bets when panel volatility exceeds a threshold should raise per-bet edge by avoiding adverse-selection windows, even if it lowers total deployed capital.",
+    "signal": "gate_t = 1 if panel_vol_7d <= vol_thresh AND market_specific_vol_7d <= mkt_vol_thresh else 0.",
+    "rule": "Apply gate as a 0/1 multiplier on any base-signal stake. Compare gated vs ungated per-bet edge and Sharpe. Verify the gate is not just shrinking N to a lucky subset (require gated N >= min_N and BH-correct). Placebo: random gate of equal density must not beat ungated.",
+    "params": {"vol_thresh_pctile": "[40, 60, 75]", "mkt_vol_thresh_pctile": "[50, 75]", "min_N": "[60]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "consensus_spread"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Days-to-settle horizon bucketing allocation",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Regime-switching allocation (calm vs volatile vs election-night)",
+    "hypothesis": "Edge-per-day is not constant along the life of a market: long-horizon (>60d out) carries large uncertainty/low edge, mid-horizon has the most mispricing, and final-days is dominated by settlement carry. Allocating capital weight by horizon bucket (a deterministic, leakage-free calendar feature) should concentrate exposure where edge density is highest.",
+    "signal": "horizon_bucket = bucket(days_to_settle in {<=3, 4-14, 15-45, 46-120, >120}). Allocation weight w(bucket) tuned on discovery.",
+    "rule": "Multiply base-signal stake by learned w(bucket). Fit w on discovery split by maximizing edge-weighted log-growth; freeze; evaluate holdout. Placebo: shuffle bucket assignment.",
+    "params": {"bucket_edges_days": "[[3,14,45,120]]", "weight_grid": "['inverse-vol', 'edge-fit', 'flat']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "settle_date"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Inverse-variance ensemble of base strategies",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Given K base strategies each producing a per-bet signal, the bias-variance-optimal blend weights each by inverse out-of-sample variance (precision weighting). If the base signals are imperfectly correlated, the ensemble Sharpe exceeds the best single component (diversification of estimation error), even when no single component is individually significant. The meta-edge is variance reduction across decorrelated views.",
+    "signal": "For each base k, rolling OOS error variance sigma_k^2 estimated on discovery. Ensemble signal s_ens = sum_k (1/sigma_k^2) s_k / sum_k (1/sigma_k^2), where s_k is each strategy's standardized edge per market.",
+    "rule": "Standardize each base signal cross-sectionally per date; blend by inverse-variance weights estimated ONLY on past data (expanding window, lagged); take the blended edge into a fractional-Kelly stake. Compare ensemble Sharpe vs every component and vs equal-weight. BH-correct across the component set so a winner is not cherry-picked. Placebo: shuffle outcomes -> ensemble edge must vanish.",
+    "params": {"weight_floor": "[0.0, 0.05]", "var_lookback": "['expanding', '90d']", "standardize": "['zscore', 'rank']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Equal-weight (1/N) naive ensemble baseline",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Inverse-variance ensemble of base strategies",
+    "hypothesis": "The 1/N rule is famously hard to beat out-of-sample because estimated optimal weights overfit. An equal-weight blend of standardized base signals is the honest baseline any fancier meta-allocator must outperform; if nothing beats 1/N, the meta layer adds no value.",
+    "signal": "s_ens = mean_k(standardized s_k).",
+    "rule": "Average standardized base signals, size by fractional-Kelly, backtest. Use as the mandatory benchmark for every other ensemble/meta entry. Placebo on shuffled labels.",
+    "params": {"standardize": "['zscore', 'rank']", "lambda": "[0.25, 0.5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "consensus_spread"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Online-learning meta-allocator (Hedge / multiplicative weights)",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "If the best base strategy changes over time (regime drift), a no-regret online learner (Hedge / exponential multiplicative-weights) over the K experts converges to the best fixed expert in hindsight without knowing it in advance, and adapts as the leader rotates. The meta-edge is regret minimization: it should track the rolling-best base strategy with a provable bound, beating any single static pick when leadership rotates.",
+    "signal": "Expert weights w_k updated multiplicatively by realized per-bet loss: w_k <- w_k * exp(-eta * loss_k_t), renormalized. loss_k_t = negative realized log-growth of expert k on resolved bets in period t. Meta-signal = weighted vote sum_k w_k * s_k.",
+    "rule": "Run Hedge over base experts with learning rate eta; each resolved-race period update weights from realized losses (strictly using settled outcomes, no lookahead); allocate next-period capital by w_k. Compare cumulative log-wealth vs best-fixed-expert-in-hindsight (regret) and vs 1/N. Placebo: shuffle period order / labels -> no-regret advantage must not produce positive absolute edge.",
+    "params": {"eta": "[0.1, 0.3, 1.0]", "weight_floor": "[0.0, 0.02]", "reset_each_cycle": "[true, false]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "cycle", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets across multiple cycles", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Follow-the-regularized-leader meta-allocator (FTRL variant)",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Online-learning meta-allocator (Hedge / multiplicative weights)",
+    "hypothesis": "FTRL with an L2/entropy regularizer over experts gives smoother, lower-turnover allocation than vanilla Hedge while keeping no-regret guarantees; lower turnover means lower realized fee drag, which can matter more than the marginal regret bound in a fee-heavy on-chain venue.",
+    "signal": "w = argmin_w [ sum_t loss_t.w + (1/eta) * R(w) ] over the simplex, R = entropy or 0.5||w||^2.",
+    "rule": "Solve FTRL each period from cumulative losses; allocate by w; charge realized rebalancing fees from on-chain fill costs. Compare net-of-fee log-wealth and turnover vs Hedge. Placebo on shuffled labels.",
+    "params": {"eta": "[0.3, 1.0]", "regularizer": "['entropy', 'l2']", "turnover_penalty": "[0.0, 0.001]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "fee_usd_taker"], "min_independent_N": "60 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Stacked meta-model (logistic blend of base signals)",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A second-stage logistic regression trained on base-strategy signals as features (stacked generalization) can learn non-trivial combinations and conditional reliabilities that linear precision-weighting misses, calibrating a final win-probability that the market price can be faded against. The risk is overfitting K correlated features on few independent races; honest discovery/holdout + L2 shrinkage is mandatory.",
+    "signal": "Stage-1 base signals {s_1..s_K} per market-date -> stage-2 features. Stage-2: p_meta = sigmoid(b0 + sum b_k s_k), b fit by L2-penalized logistic on discovery races (outcome label). Edge = p_meta - q.",
+    "rule": "Fit stacker on discovery split with grouped CV by RACE (no same-race leakage across folds); freeze coefficients; trade edge = p_meta - q on holdout via fractional-Kelly. Report calibration (reliability curve) and net edge. Heavy L2 to fight overfit. Placebo: shuffle outcome labels -> stacker AUC must collapse to 0.5 and edge to 0.",
+    "params": {"l2_C": "[0.01, 0.1, 1.0]", "cv_group": "['race', 'cycle']", "feature_set": "['linear', '+pairwise']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "race_id", "cycle", "date", "price_yes", "outcome_won"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Risk-parity across strategy CLASSES",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Allocating equal RISK (not equal capital) to each strategy class (carry, momentum, smart-money, microstructure, mean-reversion) diversifies the book so that no single class's failure mode dominates portfolio variance. Risk-parity should produce a more robust, lower-drawdown equity curve than capital-weighting, which is implicitly dominated by the highest-vol class.",
+    "signal": "Per-class realized PnL volatility sigma_c over a rolling window; risk-parity weight w_c proportional to 1/sigma_c, then refined so each class contributes equal marginal risk: w_c * (Sigma w)_c equal across c, where Sigma is the class-level covariance.",
+    "rule": "Aggregate base strategies into class-level return streams, estimate class covariance on past data (lagged), solve risk-parity weights, allocate bankroll across classes then fractional-Kelly within class. Compare drawdown/Calmar vs capital-weight and 1/N-class. Placebo: shuffle class PnL streams.",
+    "params": {"cov_lookback": "['expanding', '120d']", "rp_solver": "['naive-invvol', 'iterative-erc']", "rebalance_period": "['per-cycle', '30d']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "250 markets across 5 classes", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "consensus_spread"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Tail-hedge sleeve with cheap longshots",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Election-night surprises (a national polling miss) are exactly when a correlated favorite-heavy book suffers its worst drawdown. Allocating a small fixed sleeve to cheap longshot YES contracts on the SIDE opposite the book's net partisan tilt acts as a convex hedge: it costs a small premium drag in normal cycles but pays off massively in the tail that hurts the core book most. The meta-claim is drawdown insurance via negative-correlation convexity, not standalone alpha.",
+    "signal": "core_tilt = net partisan exposure of the main book (sum of signed stakes weighted by each market's partisan side). hedge basket = low-price (<= price_cap) contracts whose payoff is positively correlated with core_tilt going wrong (i.e. the underdog side of the same national factor). hedge_budget = hedge_frac * bankroll.",
+    "rule": "Each cycle compute core_tilt, buy a basket of cheap opposite-tilt longshots sized to hedge_budget. Measure: (a) average drag in normal cycles, (b) drawdown reduction in the worst (tail) cycle, (c) net Calmar/CVaR improvement of core+hedge vs core alone. The bar is improved tail metrics, NOT improved mean. Placebo: random longshot basket uncorrelated with tilt should give pure drag and no tail protection.",
+    "params": {"price_cap": "[0.05, 0.10, 0.15]", "hedge_frac": "[0.02, 0.05, 0.10]", "rebalance": "['per-cycle', '14d']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "cycle", "partisan_side", "date", "price_yes", "outcome_won"], "min_independent_N": "5+ cycles incl. one surprise cycle", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_30d"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "CVaR-constrained portfolio optimization",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Rather than maximizing mean or log-growth, directly maximize expected return subject to a conditional-value-at-risk (tail-loss) constraint over the joint outcome scenarios of concurrent correlated races. This Rockafellar-Uryasev LP yields a book that is explicitly tail-aware, which matters because election portfolios have fat, correlated left tails that variance-based sizing ignores.",
+    "signal": "Enumerate/sample joint outcome scenarios for concurrent races (using estimated national-factor correlation); each scenario s has portfolio PnL g_s(w). CVaR_alpha(w) = tail-average of worst alpha-fraction of g_s.",
+    "rule": "Solve LP: max E_s[g_s(w)] s.t. CVaR_alpha(w) >= -loss_budget, 0<=w_i<=per_race_cap, sum exposure <= gross_cap. Use only pre-trade-estimable correlation. Backtest realized PnL/drawdown/CVaR vs Kelly and risk-parity. Placebo: shuffle outcome labels -> optimizer should not manufacture positive mean.",
+    "params": {"alpha": "[0.05, 0.10]", "loss_budget": "[0.05, 0.10, 0.20]", "gross_cap": "[0.3, 0.6, 1.0]", "n_scenarios": "[1000, 5000]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "cycle", "date", "price_yes", "outcome_won"], "min_independent_N": "6 cycles x concurrent races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Calibration-aware sizing via Le-2026 theta shrinkage",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "If a calibration map theta (Le-2026) tells us that market-implied probabilities are systematically over/under-confident at certain price levels, we should re-map q -> q_cal before computing any Kelly edge. Sizing on calibrated probabilities (instead of raw price) corrects the favorite-longshot bias at the SIZING layer, which can rescue or kill a base signal depending on whether its edge survives recalibration. The meta-edge is probability recalibration before staking.",
+    "signal": "q_cal = theta(q) where theta is the fitted calibration curve (isotonic/Platt from calibration_theta.json). edge_cal = p_hat - q_cal (or, for a price-only strategy, edge = q_cal - q to fade the miscalibration directly).",
+    "rule": "Apply theta to every market price before Kelly sizing; size on edge_cal. Two modes: (a) recalibrate an existing base signal's edge, (b) trade the calibration gap itself (long YES where q_cal>q+band). Backtest both; the calibration map must be fit on discovery/older data only (no holdout leakage). Placebo: identity theta must reduce to raw Kelly; random theta must not add edge.",
+    "params": {"theta_source": "['le2026', 'isotonic-discovery']", "band": "[0.02, 0.05]", "mode": "['recalibrate', 'trade-gap']"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["price_bin", "calibrated_prob"], "min_independent_N": "static map", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Concentration cap / max-positions diversification rule",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Risk-parity across strategy CLASSES",
+    "hypothesis": "A simple discipline overlay capping (a) max stake per single market, (b) max number of concurrent open positions, and (c) max gross exposure per cycle, prevents the book from being secretly a 1-2 bet wager. If a base strategy's apparent edge survives forced diversification, it is more likely real; if its edge evaporates once you cannot concentrate into a few lucky bets, that exposes false breadth.",
+    "signal": "n_open_t, per_market_weight_i, gross_exposure_t, herfindahl_t = sum_i w_i^2 (concentration index).",
+    "rule": "Enforce w_i <= per_market_cap, n_open <= max_positions (rank by edge, take top-k), gross <= gross_cap, optionally cap herfindahl <= h_cap. Apply over any base signal; compare edge/Sharpe and HHI before vs after. Use as a robustness probe: large edge drop under diversification = fragile/false-breadth flag. Placebo: random selection of same N.",
+    "params": {"per_market_cap": "[0.02, 0.05]", "max_positions": "[5, 10, 20]", "gross_cap": "[0.3, 0.6]", "h_cap": "[0.2, 0.4]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Bayesian model-averaging over base strategies",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Inverse-variance ensemble of base strategies",
+    "hypothesis": "Treat each base strategy as a competing predictive model and weight by posterior probability (BMA) computed from each model's out-of-sample predictive likelihood on resolved races. BMA naturally down-weights models that fit noise and is more principled than ad-hoc inverse-variance, propagating model uncertainty into the final win-prob estimate.",
+    "signal": "posterior_k proportional to prior_k * product_t Bernoulli_likelihood(outcome_t | p_k_t) over past resolved bets. p_BMA = sum_k posterior_k * p_k.",
+    "rule": "Update posteriors only on settled outcomes (expanding window, lagged); blend predicted probs by posterior weights; trade edge = p_BMA - q via fractional-Kelly. Compare log-loss/Brier and net edge vs inverse-variance and 1/N. Placebo: shuffled outcomes -> posteriors flatten, edge -> 0.",
+    "params": {"prior": "['uniform', 'sharpe-tilted']", "window": "['expanding', '120d']", "temper": "[1.0, 0.5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "consensus_spread"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Bankroll glide-path / anti-martingale staking",
+    "class": "portfolio",
+    "template_or_variant": "variant",
+    "of_template": "Fractional-Kelly bankroll sizing over base-signal edge",
+    "hypothesis": "Stake as a fixed fraction of CURRENT bankroll (anti-martingale: bet more after wins, less after losses) is the compounding-correct discipline; the opposite (martingale: increase after losses) leads to ruin. Comparing glide-path staking schemes isolates whether observed PnL is a compounding artifact of stake schedule rather than signal edge.",
+    "signal": "stake_t = f * bankroll_t (anti-martingale) vs stake_t = base * recovery_multiplier^losing_streak (martingale, ruin-control test).",
+    "rule": "Run identical base bets under {flat-dollar, fixed-fraction anti-martingale, capped-martingale} schedules; compare terminal wealth distribution (bootstrap over bet order) and ruin probability. Establish that any positive result is robust to bet ordering. Placebo: shuffle outcomes -> all schedules should center on bankroll-neutral.",
+    "params": {"f": "[0.01, 0.02, 0.05]", "schedule": "['flat', 'antimartingale', 'martingale-capped']", "bootstrap_orderings": "[1000]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Liquidity-budgeted sizing (fill-depth aware)",
+    "class": "portfolio",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "On-chain fills reveal realized depth: a stake that exceeds available liquidity moves the price and eats edge via slippage. Sizing each bet to a fraction of the market's realized fillable volume (rather than a fraction of bankroll) caps slippage so net-of-impact edge is preserved. The meta-edge is matching stake to MICROSTRUCTURE capacity, which most paper backtests ignore and which is where naive sizing's apparent edge quietly dies.",
+    "signal": "depth_i = trailing realized USDC fill volume within a price band around mid for market i (from on-chain fills). slippage_model: expected price impact = kappa * (stake_i / depth_i). max_stake_i s.t. impact <= impact_cap.",
+    "rule": "Cap stake_i = min(bankroll-Kelly stake, impact-budgeted stake). Charge modeled slippage + taker fee against PnL. Compare net edge of bankroll-only vs liquidity-budgeted sizing; show that small-cap markets' apparent edge collapses under realistic depth. Requires on-chain fill granularity. Placebo: shuffle outcome labels.",
+    "params": {"impact_cap_bps": "[50, 150, 300]", "depth_band": "[0.02, 0.05]", "kappa": "['fit', 0.5, 1.0]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "80 markets with deep fill history", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-class de-correlation gate (turn off redundant signals)",
+    "class": "ensemble",
+    "template_or_variant": "variant",
+    "of_template": "Inverse-variance ensemble of base strategies",
+    "hypothesis": "Many base strategies in the 'compute fair value, fade gap' cluster are the SAME idea re-skinned and produce near-identical bets; naively blending them double-counts one view and creates false diversification. A de-correlation gate that prunes signals whose return correlation exceeds a threshold (keeping the higher-Sharpe representative) yields a genuinely diversified, smaller ensemble. The meta-edge is removing fake breadth.",
+    "signal": "pairwise return correlation rho_jk over rolling window; cluster signals at rho >= rho_cut; within each cluster keep the single highest past-Sharpe member, drop the rest. Effective_N = number of retained clusters.",
+    "rule": "Build correlation graph of base-signal return streams (lagged), collapse highly-correlated clusters to one representative, then 1/N or inverse-variance blend the survivors. Report Effective_N and compare ensemble Sharpe vs blending all (inflated breadth). Placebo: this should reduce, not inflate, apparent edge -> a sanity probe on fake-diversity claims.",
+    "params": {"rho_cut": "[0.7, 0.85, 0.95]", "corr_lookback": "['90d', 'expanding']", "keep_metric": "['sharpe', 'log-growth']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "250 markets across classes", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Meta-labeling filter (trade-size gate on a primary signal)",
+    "class": "ensemble",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Lopez de Prado meta-labeling: keep a primary base signal's DIRECTION fixed, and train a secondary classifier to predict the PROBABILITY the primary bet wins, using it only to gate/scale size (bet big when secondary confidence high, skip when low). This decouples 'which side' from 'how much', often improving precision/Sharpe without touching the primary's recall. Edge lives in the size gate, not the direction.",
+    "signal": "Primary: side_i in {long,short} from any base signal. Secondary features: primary edge magnitude, consensus_spread, drift, days_to_settle, primary's recent hit-rate. Secondary model -> conf_i = P(primary bet i wins).",
+    "rule": "Take primary direction; size_i = base_stake * f(conf_i) with f a monotone gate (e.g. only trade if conf_i >= tau, stake proportional to conf_i). Fit secondary on discovery races grouped by race (no leakage); evaluate holdout precision, Sharpe, and net edge vs ungated primary. Placebo: shuffle outcomes -> secondary conf must lose all discrimination.",
+    "params": {"tau": "[0.5, 0.55, 0.6]", "gate": "['hard-threshold', 'proportional']", "secondary_model": "['logit-l2', 'shallow-tree']"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "race_id", "date", "price_yes", "outcome_won", "settle_date"], "min_independent_N": "250 races", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "250 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

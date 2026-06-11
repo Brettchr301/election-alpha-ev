@@ -1,0 +1,340 @@
+{
+  "config": {
+    "fee_per_leg": 0.01,
+    "stale_hours": 6,
+    "coverage_full": "all members simultaneously quoted",
+    "coverage_partial": "ANY >=2 members quoted (legs<size allowed)"
+  },
+  "n_mutex_groups_total": 216,
+  "n_partition_groups": 191,
+  "n_nonpartition_excluded": 25,
+  "nonpartition_examples": [
+    {
+      "title": "Biden D-Nom replacement? ",
+      "size": 26,
+      "median_sum": 0.017
+    },
+    {
+      "title": "Virginia Senate Republican Primary Winner",
+      "size": 6,
+      "median_sum": 0.027
+    },
+    {
+      "title": "ACA credits extended & House Winner 2026?",
+      "size": 2,
+      "median_sum": 0.033
+    },
+    {
+      "title": "Nepal House of Representatives Election: 3rd Place",
+      "size": 7,
+      "median_sum": 0.129
+    },
+    {
+      "title": "Delaware Governor Republican Primary Winner",
+      "size": 3,
+      "median_sum": 0.261
+    },
+    {
+      "title": "FL-13 Democratic Primary Winner",
+      "size": 6,
+      "median_sum": 0.27
+    },
+    {
+      "title": "Colombia Senate Election: 2nd Place",
+      "size": 13,
+      "median_sum": 0.33
+    },
+    {
+      "title": "Turnout in Texas Republican Senate Primary First Round",
+      "size": 3,
+      "median_sum": 0.34
+    },
+    {
+      "title": "President's Trophy Winner",
+      "size": 8,
+      "median_sum": 0.383
+    },
+    {
+      "title": "Delaware Governor Democratic Primary Winner",
+      "size": 3,
+      "median_sum": 0.43
+    }
+  ],
+  "typical_group_size": {
+    "median": 3.0,
+    "mean": 4.780104712041885,
+    "min": 2,
+    "max": 27
+  },
+  "gross_full_coverage": {
+    "buy_all_ticks": 1514,
+    "sell_all_ticks": 1391,
+    "total_ticks": 2905,
+    "gross_edge_stats": {
+      "n": 2905,
+      "mean": 0.014109756282271912,
+      "median": 0.007999999999999563,
+      "p90": 0.027000000000000024,
+      "max": 0.65
+    }
+  },
+  "net_full_coverage": {
+    "raw_buy": 113,
+    "raw_sell": 50,
+    "raw_total": 163,
+    "net_edge_stats": {
+      "n": 163,
+      "mean": 0.05809817791411042,
+      "median": 0.019999999999999962,
+      "p90": 0.14939999999999995,
+      "max": 0.63
+    },
+    "gross_edge_on_net_hits": {
+      "n": 163,
+      "mean": 0.09496934355828218,
+      "median": 0.050000000000000044,
+      "p90": 0.19740160000000015,
+      "max": 0.65
+    },
+    "n_groups_with_net_opps": 70,
+    "per_cycle": {
+      "2024": {
+        "net_opps": 68,
+        "groups": 40,
+        "gross_max": 0.489,
+        "net_max": 0.45899999999999996
+      },
+      "2026": {
+        "net_opps": 85,
+        "groups": 26,
+        "gross_max": 0.65,
+        "net_max": 0.63
+      },
+      "2025": {
+        "net_opps": 10,
+        "groups": 4,
+        "gross_max": 0.17999999999999994,
+        "net_max": 0.09999999999999994
+      }
+    }
+  },
+  "net_partial_coverage": {
+    "raw_buy": 17914,
+    "raw_sell": 125,
+    "raw_total": 18039,
+    "net_edge_stats": {
+      "n": 18039,
+      "mean": 0.6018286691058261,
+      "median": 0.714,
+      "p90": 0.964,
+      "max": 0.978
+    },
+    "n_groups_with_net_opps": 190
+  },
+  "top_net_groups": [
+    {
+      "title": "Arkansas Governor Democratic Primary Winner",
+      "buy": 10,
+      "sell": 3,
+      "best_net": 0.63,
+      "best_gross": 0.65,
+      "median_legs": 2,
+      "size": 2
+    },
+    {
+      "title": "Michigan Senate Election Winner",
+      "buy": 1,
+      "sell": 0,
+      "best_net": 0.45899999999999996,
+      "best_gross": 0.489,
+      "median_legs": 3,
+      "size": 3
+    },
+    {
+      "title": "IL-08 Democratic Primary Winner",
+      "buy": 3,
+      "sell": 0,
+      "best_net": 0.44,
+      "best_gross": 0.52,
+      "median_legs": 8,
+      "size": 8
+    },
+    {
+      "title": "3rd place in first round of Texas Republican Senate Primary?",
+      "buy": 1,
+      "sell": 0,
+      "best_net": 0.41,
+      "best_gross": 0.45999999999999996,
+      "median_legs": 5,
+      "size": 5
+    },
+    {
+      "title": "IL-02 Democratic Primary Winner",
+      "buy": 3,
+      "sell": 0,
+      "best_net": 0.37,
+      "best_gross": 0.47,
+      "median_legs": 10,
+      "size": 10
+    },
+    {
+      "title": "Mississippi Democratic Senate Primary Winner",
+      "buy": 1,
+      "sell": 0,
+      "best_net": 0.3699999999999999,
+      "best_gross": 0.3899999999999999,
+      "median_legs": 2,
+      "size": 2
+    },
+    {
+      "title": "Texas Democratic Senate Primary: First Round Winner",
+      "buy": 4,
+      "sell": 2,
+      "best_net": 0.35,
+      "best_gross": 0.37,
+      "median_legs": 2,
+      "size": 2
+    },
+    {
+      "title": "Trump Endorsement in Texas GOP Senate Primary",
+      "buy": 3,
+      "sell": 2,
+      "best_net": 0.291,
+      "best_gross": 0.33099999999999996,
+      "median_legs": 4,
+      "size": 4
+    },
+    {
+      "title": "Alaska Presidential Election Winner",
+      "buy": 0,
+      "sell": 1,
+      "best_net": 0.28,
+      "best_gross": 0.31000000000000005,
+      "median_legs": 3,
+      "size": 3
+    },
+    {
+      "title": "Illinois Governor Republican Primary Winner",
+      "buy": 1,
+      "sell": 1,
+      "best_net": 0.27299999999999996,
+      "best_gross": 0.34299999999999997,
+      "median_legs": 7,
+      "size": 7
+    },
+    {
+      "title": "Texas Governor Republican Primary Winner",
+      "buy": 1,
+      "sell": 0,
+      "best_net": 0.2399999999999999,
+      "best_gross": 0.2699999999999999,
+      "median_legs": 3,
+      "size": 3
+    },
+    {
+      "title": "California Senate Primary Margin of Victory",
+      "buy": 2,
+      "sell": 0,
+      "best_net": 0.18199999999999997,
+      "best_gross": 0.22199999999999998,
+      "median_legs": 4,
+      "size": 4
+    },
+    {
+      "title": "Nevada Senate Election Winner",
+      "buy": 0,
+      "sell": 1,
+      "best_net": 0.15599999999999994,
+      "best_gross": 0.18599999999999994,
+      "median_legs": 3,
+      "size": 3
+    },
+    {
+      "title": "# of Republican Senate seats after Election?",
+      "buy": 0,
+      "sell": 1,
+      "best_net": 0.15300000000000008,
+      "best_gross": 0.2330000000000001,
+      "median_legs": 8,
+      "size": 8
+    },
+    {
+      "title": "MS-01 Democratic Primary Winner",
+      "buy": 4,
+      "sell": 0,
+      "best_net": 0.14999999999999994,
+      "best_gross": 0.16999999999999993,
+      "median_legs": 2,
+      "size": 2
+    }
+  ],
+  "executability_verdict": {
+    "description": "after 7-day post-open burn-in (price discovery on thin new markets is not tradeable), fee-surviving full-coverage ticks and whether the dislocation PERSISTS across >=2 consecutive ticks (a single reverting tick is noise, not a standing depth-backed lock)",
+    "surviving_ticks_post_burnin": 120,
+    "persistent_runs_2plus": 18,
+    "groups_with_2plus_surviving": 28,
+    "examples": [
+      {
+        "title": "Trump Endorsement in Texas GOP Senate Primary",
+        "size": 4,
+        "surviving_ticks": 4,
+        "max_net": 0.291
+      },
+      {
+        "title": "MS-01 Democratic Primary Winner",
+        "size": 2,
+        "surviving_ticks": 4,
+        "max_net": 0.14999999999999994
+      },
+      {
+        "title": "IL-02 Democratic Primary Winner",
+        "size": 10,
+        "surviving_ticks": 2,
+        "max_net": 0.14699999999999988
+      },
+      {
+        "title": "MS-02 Republican Primary Winner",
+        "size": 2,
+        "surviving_ticks": 6,
+        "max_net": 0.14000000000000004
+      },
+      {
+        "title": "Arkansas Governor Democratic Primary Winner",
+        "size": 2,
+        "surviving_ticks": 12,
+        "max_net": 0.13700000000000004
+      },
+      {
+        "title": "Wisconsin Senate Election Winner",
+        "size": 3,
+        "surviving_ticks": 2,
+        "max_net": 0.11700000000000002
+      },
+      {
+        "title": "Texas Democratic Senate Primary: First Round Winner",
+        "size": 2,
+        "surviving_ticks": 5,
+        "max_net": 0.11000000000000011
+      },
+      {
+        "title": "TX-23 Republican Primary Winner",
+        "size": 2,
+        "surviving_ticks": 5,
+        "max_net": 0.08000000000000008
+      },
+      {
+        "title": "2nd place in first round of Texas Republican Senate Primary?",
+        "size": 5,
+        "surviving_ticks": 3,
+        "max_net": 0.0720000000000001
+      },
+      {
+        "title": "Ohio Senate Election Winner",
+        "size": 3,
+        "surviving_ticks": 3,
+        "max_net": 0.04900000000000007
+      }
+    ],
+    "audit_finding": "Every large surviving edge is a market-OPEN / thin-liquidity transient or an unbid loser leg (probability mass simply unpriced, so the book cannot actually be completed at the quoted sum). The standing overround on mature, liquid, simultaneously-quoted partitions is sub-fee (median full-cov gross ~0.8%, < 1%/leg cost). NO depth-backed, fee-and-lag-surviving single-venue Dutch book found."
+  }
+}

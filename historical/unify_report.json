@@ -1,0 +1,93 @@
+{
+  "inputs": {
+    "hist_polymarket.parquet": {
+      "present": true,
+      "rows": 406677
+    },
+    "_polymarket_census.parquet": {
+      "present": true,
+      "rows": 12676
+    },
+    "hist_kalshi_predictit.parquet": {
+      "present": true,
+      "rows": 313707
+    },
+    "hist_other.parquet": {
+      "present": false,
+      "rows": 0,
+      "note": "Collector C (Manifold) process died before writing hist_other.parquet; log stalled at 450/2446 markets. Excluded honestly -- play-money calibration-only anyway."
+    }
+  },
+  "gates": {
+    "predictit_label_discarded": "collector_b contract_label dropped (corr~0, winners->0/losers->1); outcome re-derived from terminal decisive quote",
+    "price_in_0_1": true,
+    "leakage_rows_dropped": 0,
+    "no_lookahead": true,
+    "rows_after_gates": 720384,
+    "rows_before_gates": 720384,
+    "corr_price_outcome_all_resolved": 0.8046,
+    "corr_price_outcome_mid_life_7_120d": 0.8104,
+    "corr_in_target_band_0.7_0.9": true,
+    "corr_predictit": 0.8352,
+    "corr_polymarket": 0.7668
+  },
+  "counts": {
+    "resolved_panel_rows": 456461,
+    "resolved_markets": 24674,
+    "total_markets_in_panel": 33941,
+    "unique_races_resolved": 3720,
+    "canonical_contracts": 3720,
+    "resolved_markets_by_level": {
+      "federal": 9148,
+      "primary": 5471,
+      "other": 5289,
+      "international": 2155,
+      "state": 1383,
+      "local": 1228
+    },
+    "unique_races_by_level": {
+      "federal": 1603,
+      "other": 716,
+      "primary": 467,
+      "international": 363,
+      "state": 333,
+      "local": 238
+    },
+    "resolved_primaries_markets": 6419,
+    "unique_primary_races": 632,
+    "census_total_markets": 32492,
+    "census_resolved": 25124,
+    "census_open": 7368,
+    "census_by_level": {
+      "federal": 13280,
+      "other": 6025,
+      "primary": 5936,
+      "international": 3107,
+      "state": 2471,
+      "local": 1673
+    },
+    "census_by_platform": {
+      "polymarket": 12676,
+      "predictit": 19816
+    }
+  },
+  "structure": {
+    "multi_candidate_groups": 4250,
+    "multi_candidate_resolved_fully": 2595,
+    "mutually_exclusive_dutch_book_sets": 953,
+    "primary_multi_candidate_groups": 850,
+    "max_set_size": 94,
+    "conditional_nom_to_general_links": 199,
+    "conditional_nom_to_general_group_pairs": 431,
+    "cross_venue_pairs": 1,
+    "total_structure_group_rows": 4682
+  },
+  "growth": {
+    "prior_races": 912,
+    "new_unique_races": 3720,
+    "delta_races": 2808,
+    "multiplier": 4.08,
+    "new_primary_races": 632,
+    "new_multi_candidate_groups": 4250
+  }
+}

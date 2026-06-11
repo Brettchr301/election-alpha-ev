@@ -1,0 +1,81 @@
+{
+  "fills_union_pre_dedupe": 47778,
+  "dedupe_dropped": 0,
+  "fills_after_dedupe": 47778,
+  "post_resolution_dropped": 0,
+  "fills_pre_resolution": 47778,
+  "races_covered": 2,
+  "race_keys": [
+    "presidential-election-winner-2024",
+    "who-will-be-inaugurated-as-president"
+  ],
+  "contracts": 3,
+  "tokens": 6,
+  "granularity_overall": {
+    "n": 47778,
+    "median_gap_s": 18.0,
+    "min_gap_s": 0.0,
+    "mean_gap_s": 562.656215333738
+  },
+  "median_inter_fill_gap_s": 18.0,
+  "per_token_median_of_medians_s": 75.5,
+  "corr_pnorm_outcome_all_legs": -0.30647394259087857,
+  "corr_pnorm_outcome_ref_side": null,
+  "sumtoone": {
+    "groups_considered": 1,
+    "sub_window_baskets": 1,
+    "by_race": {
+      "presidential-election-winner-2024": {
+        "n_legs": 2,
+        "sub_window_basket_instances": 773
+      }
+    },
+    "window_s": 120,
+    "example": {
+      "race_key": "presidential-election-winner-2024",
+      "span_s": 56,
+      "legs": {
+        "0xdd22472e552920b8438158ea7238bfadfa4f736aa4cee91a6b86c39ead110917": 1704434948,
+        "0xc6485bb7ea46d7bb89beb9c91e7572ecfc72a6273789496f78bc5e989e4d1638": 1704435004
+      }
+    },
+    "sub_window_basket_instances_total": 773
+  },
+  "merge_ready": true,
+  "fg_panel_contract_cols": [
+    "platform",
+    "platform_market_id",
+    "race_id",
+    "race_type",
+    "state",
+    "candidate_id",
+    "is_inverted",
+    "question",
+    "price_raw",
+    "p_norm",
+    "as_of",
+    "cycle"
+  ],
+  "panel_has_contract_cols": [
+    "platform",
+    "platform_market_id",
+    "race_id",
+    "race_type",
+    "state",
+    "candidate_id",
+    "is_inverted",
+    "question",
+    "price_raw",
+    "p_norm",
+    "as_of",
+    "cycle"
+  ],
+  "panel_missing_contract_cols": [],
+  "by_source_rows": {
+    "subgraph": 47778
+  },
+  "out_parquet": ".\\historical\\onchain\\oc_series.parquet",
+  "fg_panel_path_expected": ".\\historical\\finegrain\\fg_panel.parquet",
+  "fg_panel_exists": false,
+  "fg_sqlite_exists": true
+}

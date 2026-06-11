@@ -1,0 +1,188 @@
+{
+  "schema_version": "1.0",
+  "frozen": true,
+  "frozen_at_utc": "2026-06-05",
+  "frozen_by": "PREREGISTRATION_STRAT.md",
+  "mission": "Find a systematic DIRECTIONAL trading strategy on resolved election prediction markets with REAL, fee-surviving, OUT-OF-SAMPLE, data-snooping-CORRECTED positive risk-adjusted EV, or prove none exists. NOT arbitrage; NOT beat-the-closing-line. Tests whether PRICE-PATH PATTERNS over a holding period are exploitable.",
+  "data": {
+    "panel": "./historical/resolved_markets_expanded.parquet",
+    "rows": 456461,
+    "markets": 24674,
+    "markets_with_election_date": 9558,
+    "granularity": "daily",
+    "as_of_range": ["2018-01-01", "2026-03-19"],
+    "venues_real_money": ["predictit", "polymarket"],
+    "play_money_excluded": true,
+    "outcome_base_rate_yes": 0.16,
+    "price_outcome_corr_verified": 0.80,
+    "key_columns": {
+      "market_uid": "unique market id",
+      "platform": "predictit|polymarket -> maps to fees.py venue",
+      "level": "federal|state|local|primary|international|other",
+      "office": "president|senate|house|governor|...",
+      "race_group_id": "mutually-exclusive race grouping",
+      "election_date": "event date (NaT for ~44% of rows; required for F2 & F6)",
+      "resolution_date": "settlement date (NaT for ~44%)",
+      "as_of": "price observation timestamp (daily)",
+      "price": "YES price in [0,1] of the side observed",
+      "outcome": "realized 0.0 or 1.0 (resolution truth; NEVER used in any entry signal)"
+    }
+  },
+  "fees": {
+    "module": "./historical/fees.py",
+    "applied_on": ["entry", "exit"],
+    "venue_map": {"polymarket": "polymarket(category=politics)", "predictit": "predictit"},
+    "predictit_model": "10% on net profit + 5% on withdrawal via round_trip_cost predictit branch",
+    "polymarket_model": "0.04 parabolic taker feeRate * size * p*(1-p) on entry and exit + Polygon gas floor 0.01",
+    "capital_lockup": "annualize net return by holding period (return_per_unit_time) so a +2% over 60d is not compared as equal to +2% over 3d",
+    "role_assumption": "taker (conservative); maker rebates NOT credited"
+  },
+  "sizing_options": {
+    "flat": "fixed unit notional per position (1 unit)",
+    "frac_kelly": "fraction f* of full-Kelly using the strategy's OWN in-sample edge estimate from the TRAIN window only; Kelly fraction capped at 0.25 (quarter-Kelly) to limit ruin; edge estimated on train cycles ONLY, never on the held-out cycle"
+  },
+  "families": {
+    "F1_favorite_longshot": {
+      "name": "Favorite-longshot bias",
+      "hypothesis": "Favorites are underpriced / longshots overpriced; buy favorites (p>=thresh) or short longshots (buy complement at p<=1-thresh); hold to resolution.",
+      "entry_signal": "at first as_of where price>=threshold (long_favorite) OR price<=(1-threshold) buying the complement (short_longshot)",
+      "exit_rule": "hold_to_resolution",
+      "holding_period_grid": ["hold_to_resolution"],
+      "params": {
+        "threshold": [0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95],
+        "side": ["long_favorite", "short_longshot"]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 32
+    },
+    "F2_time_to_resolution": {
+      "name": "Time-to-resolution / convergence drift",
+      "hypothesis": "Price drifts predictably toward 0/1 as election_date approaches; enter at T-k days on conviction side.",
+      "requires": "election_date (non-NaT)",
+      "entry_signal": "at as_of nearest to (election_date - entry_T_days) with price on the conviction side per threshold band (favorite: price>=band; underdog: price<=1-band)",
+      "exit_rule": "hold_to_resolution OR exit at a later T-k checkpoint",
+      "holding_period_grid": ["from entry_T to resolution", "from entry_T to next inner T-k"],
+      "params": {
+        "entry_T_days": [60, 30, 14, 7, 3, 1],
+        "side": ["favorite", "underdog"],
+        "threshold_band": [0.55, 0.70, 0.85],
+        "exit": ["hold_to_resolution", "exit_at_inner_Tk"]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 144
+    },
+    "F3_momentum": {
+      "name": "Momentum / trend continuation",
+      "hypothesis": "A move of >=m over lookback L continues; follow direction, exit after H or on reversal.",
+      "entry_signal": "at as_of t where (price[t]-price[t-L])>=m (long) or <=-m (short, via complement); follow the move direction",
+      "exit_rule": "fixed holding H days OR reversal stop (price retraces back through entry)",
+      "holding_period_grid": [3, 7, 14, 30],
+      "params": {
+        "lookback_L_days": [3, 7, 14, 30],
+        "move_threshold_m": [0.05, 0.10, 0.20],
+        "holding_H_days": [3, 7, 14, 30],
+        "exit": ["fixed_H", "reversal_stop"]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 192
+    },
+    "F4_mean_reversion": {
+      "name": "Mean-reversion / overreaction fade",
+      "hypothesis": "Large short-horizon moves overshoot; fade them, exit on partial reversion or after H.",
+      "entry_signal": "at as_of t where abs(price[t]-price[t-L])>=m; take the OPPOSITE side of the move (fade)",
+      "exit_rule": "partial reversion (price recovers a set fraction toward pre-move level) OR fixed holding H days",
+      "holding_period_grid": [3, 7, 14],
+      "params": {
+        "lookback_L_days": [1, 3, 7],
+        "move_threshold_m": [0.05, 0.10, 0.20],
+        "holding_H_days": [3, 7, 14],
+        "exit": ["partial_revert", "fixed_H"]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 108
+    },
+    "F5_carry_stale": {
+      "name": "Carry / stale-price near resolution",
+      "hypothesis": "A price that has been flat (stale) while resolution is near carries the implied edge to settlement; hold to resolution.",
+      "requires": "resolution_date (non-NaT)",
+      "entry_signal": "at as_of t where price has stayed within eps over a window W (max-min <= eps) AND days_to_resolution <= D; take the favored side (price>0.5 long, <0.5 short-complement)",
+      "exit_rule": "hold_to_resolution",
+      "holding_period_grid": ["hold_to_resolution"],
+      "params": {
+        "flat_window_W_days": [7, 14, 30],
+        "flat_tolerance_eps": [0.02, 0.05],
+        "days_to_resolution_D": [14, 7, 3]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 36
+    },
+    "F6_calendar_event": {
+      "name": "Calendar / event window (CONDITIONAL)",
+      "hypothesis": "Predictable drift in pre/post event windows (debates, poll releases).",
+      "conditional": true,
+      "condition": "ONLY runs if event dates are derivable from the panel or an external joinable source; otherwise F6 is DROPPED and the trial count falls to 512. The decision to include/exclude F6 must be made and recorded BEFORE looking at any F6 EV.",
+      "entry_signal": "at as_of nearest (event_date + window_offset_days); follow or fade prior drift",
+      "exit_rule": "fixed holding H days",
+      "holding_period_grid": [3, 7, 14],
+      "params": {
+        "window_offset_days": [-7, -3, -1, 1, 3, 7],
+        "side": ["follow", "fade"],
+        "holding_H_days": [3, 7, 14]
+      },
+      "sizing": ["flat", "frac_kelly"],
+      "combo_count": 72
+    }
+  },
+  "combo_totals": {
+    "F1": 32,
+    "F2": 144,
+    "F3": 192,
+    "F4": 108,
+    "F5": 36,
+    "F6": 72,
+    "TOTAL_with_F6": 584,
+    "TOTAL_without_F6": 512,
+    "trial_count_for_snooping_correction": 584,
+    "note": "trial_count = 584 if F6 event dates are derivable, else 512. This N feeds White Reality Check / Hansen SPA universe size AND the Deflated Sharpe Ratio expected-max-Sharpe term. The number is FROZEN here BEFORE any backtest."
+  },
+  "walk_forward": {
+    "method": "by election cycle",
+    "cycles_ordered": [2018, 2020, 2022, 2024],
+    "off_year_pool": [2019, 2023, 2025],
+    "train_test_splits": [
+      {"train": [2018], "test": 2020},
+      {"train": [2018, 2020], "test": 2022},
+      {"train": [2018, 2020, 2022], "test": 2024}
+    ],
+    "final_holdout": 2024,
+    "rule": "Params (including frac_kelly edge estimate) tuned ONLY on train cycles; reported EV is ONLY the held-out later cycle. No in-sample number is ever reported as the result. 2026 markets (partial/unresolved at as_of cutoff) are EXCLUDED.",
+    "off_year_handling": "off-year races assigned to the nearest preceding even-year train/test bucket by election_date so no off-year leaks future even-year info"
+  },
+  "snooping_correction": {
+    "whites_reality_check": {"bootstrap": "stationary bootstrap (Politis-Romano)", "B": 5000, "block_mean_len": 10, "universe_size": "trial_count (584 or 512)"},
+    "hansen_spa": {"variant": "SPA_consistent", "B": 5000, "studentized": true},
+    "deflated_sharpe_ratio": {"reference": "Bailey & Lopez de Prado 2014", "trials_N": "trial_count (584 or 512)", "inputs": ["skew", "kurtosis", "track_length", "variance_of_trial_sharpes"]},
+    "report": "corrected p-value from RC and SPA AND DSR; a strategy is a CANDIDATE only if it survives ALL THREE on the held-out cycle"
+  },
+  "placebo": {
+    "method": "shuffle outcome labels within race_group_id (preserve price paths, destroy price->outcome link)",
+    "n_shuffles": 1000,
+    "pass_criterion": "every family's mean net EV collapses to ~0 (95% CI contains 0); any persistent nonzero EV under placebo => engine LEAKS => HALT and fix"
+  },
+  "jackknife": {
+    "method": "leave-one-cycle-out and leave-one-office-out recomputation of the held-out EV",
+    "pass_criterion": "winner must remain positive after removing its single best cycle AND its single best office; a winner driven by one cycle or one office is REJECTED"
+  },
+  "risk_metrics": {
+    "sharpe": "annualized, on per-trade net returns adjusted for capital lockup",
+    "max_drawdown": "on the cumulative net-equity curve, per cycle and pooled",
+    "tail": ["5% CVaR of per-trade net return", "worst single-trade loss", "left-tail skew (critical for short-longshot fat-tailed losses)"],
+    "primary_objective": "risk-adjusted (Deflated Sharpe), NOT raw EV"
+  },
+  "integrity_rules": [
+    "Nothing may depend on outcomes: outcome column is used ONLY to compute realized PnL at settlement, NEVER in any entry/exit signal or param choice.",
+    "No look-ahead: entry/exit decisions at as_of t use only data with as_of <= t.",
+    "This grid is FROZEN. No family, param value, threshold, or sizing option may be added, removed, or widened after any backtest is run. Changes require a new versioned pre-registration file and reset the trial count.",
+    "Honesty over optimism: a NULL result (no strategy survives) is a valid, reportable success."
+  ]
+}

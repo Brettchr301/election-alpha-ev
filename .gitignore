@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+
+# Data (raw market data is rebuilt locally via acquire_*/collector_* scripts)
+data/
+historical/finegrain/*.sqlite
+*.parquet
+*.pkl
+*.sqlite
+*.csv
+
+# Logs & scratch
+*.log
+*_run.txt
+*.out
+graphify-out/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

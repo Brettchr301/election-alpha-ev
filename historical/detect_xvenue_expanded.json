@@ -1,0 +1,907 @@
+{
+  "detector": "CROSS-VENUE arb (edge class A) -- EXPANDED port",
+  "source": ".\\historical\\resolved_markets_expanded.parquet",
+  "fees_module": "fees.py (per-leg round-trip, conservative)",
+  "venues_real_money": [
+    "polymarket",
+    "predictit"
+  ],
+  "manifold_excluded": true,
+  "kalshi_history_rows": 0,
+  "simultaneity_windows_min": [
+    15,
+    60,
+    240,
+    1440
+  ],
+  "headline_window_min": 15,
+  "execution_lag_minutes": [
+    1,
+    2
+  ],
+  "price_history_granularity": {
+    "polymarket": {
+      "n_distinct_ts": 1205,
+      "median_gap_min": 1440.0,
+      "min_gap_min": 1440.0
+    },
+    "predictit": {
+      "n_distinct_ts": 263,
+      "median_gap_min": 10080.0,
+      "min_gap_min": 339.2
+    }
+  },
+  "fee_model_note": "Polymarket politics taker 4% parabolic + Polygon gas; PredictIt 10% profit + 5% withdrawal; via fees.py",
+  "variants": {
+    "fully_specified": {
+      "variant": "fully_specified (level|office|state|locality|is_primary|cycle)",
+      "integrity": {
+        "candidate_keys": 4,
+        "evaluated": 4,
+        "single_venue_after_filter": 0,
+        "pairs_total": 369
+      },
+      "summary_by_window": {
+        "window_15min": {
+          "simultaneous_pairs": 0,
+          "gross_positive_opps": 0,
+          "net_positive_opps": 0,
+          "max_gross_edge": null,
+          "max_net_edge": null
+        },
+        "window_60min": {
+          "simultaneous_pairs": 0,
+          "gross_positive_opps": 0,
+          "net_positive_opps": 0,
+          "max_gross_edge": null,
+          "max_net_edge": null
+        },
+        "window_240min": {
+          "simultaneous_pairs": 2,
+          "gross_positive_opps": 2,
+          "net_positive_opps": 1,
+          "max_gross_edge": 0.30000000000000004,
+          "max_net_edge": 0.13368800000000006
+        },
+        "window_1440min": {
+          "simultaneous_pairs": 20,
+          "gross_positive_opps": 19,
+          "net_positive_opps": 11,
+          "max_gross_edge": 0.45999999999999996,
+          "max_net_edge": 0.29379999999999995
+        }
+      },
+      "lag_summary": {
+        "lag_1min": {
+          "net_positive_opps": 165,
+          "max_net_edge": 0.589072,
+          "net_positive_within_true_lag": 0,
+          "max_actual_fill_dt_min": 163347.8
+        },
+        "lag_2min": {
+          "net_positive_opps": 165,
+          "max_net_edge": 0.589072,
+          "net_positive_within_true_lag": 0,
+          "max_actual_fill_dt_min": 163347.8
+        }
+      },
+      "by_level_headline": {
+        "federal": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        },
+        "local": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "by_cycle_headline": {
+        "2023": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        },
+        "2024": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "by_venue_pair_headline": {
+        "polymarket+predictit": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "per_race": {
+        "federal|president|||False|2023": {
+          "meta": {
+            "level": "federal",
+            "office": "president",
+            "state": "",
+            "cycle": 2023,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2023-02-25",
+          "best_gross": 0.3,
+          "best_net": null,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 1,
+                "n_gross_pos": 1,
+                "n_net_pos": 0,
+                "max_gross": 0.24499950000000004,
+                "mean_gross": 0.24499950000000004,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 8,
+                "n_gross_pos": 7,
+                "n_net_pos": 0,
+                "max_gross": 0.29999999999999993,
+                "mean_gross": 0.14124993749999998,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 27,
+              "max_net": 0.19776799999999994,
+              "max_actual_dt_min": 20540.3,
+              "median_actual_dt_min": 7547.1,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 27,
+              "max_net": 0.19776799999999994,
+              "max_actual_dt_min": 20540.3,
+              "median_actual_dt_min": 7547.1,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "federal|president|||False|2024": {
+          "meta": {
+            "level": "federal",
+            "office": "president",
+            "state": "",
+            "cycle": 2024,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2024-01-31",
+          "best_gross": 0.75,
+          "best_net": 0.5891,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 8,
+                "n_gross_pos": 8,
+                "n_net_pos": 8,
+                "max_gross": 0.45999999999999996,
+                "mean_gross": 0.3814375,
+                "max_net": 0.29379999999999995,
+                "max_net_rob": 0.29379999999999995
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 89,
+              "max_net": 0.589072,
+              "max_actual_dt_min": 158087.6,
+              "median_actual_dt_min": 39338.5,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 89,
+              "max_net": 0.589072,
+              "max_actual_dt_min": 158087.6,
+              "median_actual_dt_min": 39338.5,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "federal|senate|AZ||False|2024": {
+          "meta": {
+            "level": "federal",
+            "office": "senate",
+            "state": "AZ",
+            "cycle": 2024,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2024-11-05",
+          "best_gross": 0.35,
+          "best_net": 0.1824,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 1,
+                "n_gross_pos": 1,
+                "n_net_pos": 1,
+                "max_gross": 0.30000000000000004,
+                "mean_gross": 0.30000000000000004,
+                "max_net": 0.13368800000000006,
+                "max_net_rob": 0.13368800000000006
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 4,
+                "n_gross_pos": 4,
+                "n_net_pos": 3,
+                "max_gross": 0.30000000000000004,
+                "mean_gross": 0.24725000000000003,
+                "max_net": 0.13368800000000006,
+                "max_net_rob": 0.13368800000000006
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 49,
+              "max_net": 0.18236799999999997,
+              "max_actual_dt_min": 163347.8,
+              "median_actual_dt_min": 26257.1,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 49,
+              "max_net": 0.18236799999999997,
+              "max_actual_dt_min": 163347.8,
+              "median_actual_dt_min": 26257.1,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "local|mayor|||False|2023": {
+          "meta": {
+            "level": "local",
+            "office": "mayor",
+            "state": "",
+            "cycle": 2023,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2023-06-26",
+          "best_gross": 0.27,
+          "best_net": 0.1047,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 0,
+              "max_net": null,
+              "max_actual_dt_min": null,
+              "median_actual_dt_min": null,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 0,
+              "max_net": null,
+              "max_actual_dt_min": null,
+              "median_actual_dt_min": null,
+              "n_within_true_lag": 0
+            }
+          }
+        }
+      },
+      "raw_opps_headline_count": 0,
+      "raw_opps_net_positive": [],
+      "raw_opps_top_gross": []
+    },
+    "loose": {
+      "variant": "loose (level|office|state|is_primary|cycle, locality dropped)",
+      "integrity": {
+        "candidate_keys": 4,
+        "evaluated": 4,
+        "single_venue_after_filter": 0,
+        "pairs_total": 384
+      },
+      "summary_by_window": {
+        "window_15min": {
+          "simultaneous_pairs": 0,
+          "gross_positive_opps": 0,
+          "net_positive_opps": 0,
+          "max_gross_edge": null,
+          "max_net_edge": null
+        },
+        "window_60min": {
+          "simultaneous_pairs": 0,
+          "gross_positive_opps": 0,
+          "net_positive_opps": 0,
+          "max_gross_edge": null,
+          "max_net_edge": null
+        },
+        "window_240min": {
+          "simultaneous_pairs": 3,
+          "gross_positive_opps": 3,
+          "net_positive_opps": 1,
+          "max_gross_edge": 0.30000000000000004,
+          "max_net_edge": 0.13368800000000006
+        },
+        "window_1440min": {
+          "simultaneous_pairs": 27,
+          "gross_positive_opps": 26,
+          "net_positive_opps": 12,
+          "max_gross_edge": 0.54,
+          "max_net_edge": 0.37100000000000005
+        }
+      },
+      "lag_summary": {
+        "lag_1min": {
+          "net_positive_opps": 173,
+          "max_net_edge": 0.589072,
+          "net_positive_within_true_lag": 0,
+          "max_actual_fill_dt_min": 163347.8
+        },
+        "lag_2min": {
+          "net_positive_opps": 173,
+          "max_net_edge": 0.589072,
+          "net_positive_within_true_lag": 0,
+          "max_actual_fill_dt_min": 163347.8
+        }
+      },
+      "by_level_headline": {
+        "federal": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        },
+        "local": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "by_cycle_headline": {
+        "2023": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        },
+        "2024": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "by_venue_pair_headline": {
+        "polymarket+predictit": {
+          "pairs": 0,
+          "gross_pos": 0,
+          "net_pos": 0,
+          "max_gross": null,
+          "max_net": null
+        }
+      },
+      "per_race": {
+        "federal|president||False|2023": {
+          "meta": {
+            "level": "federal",
+            "office": "president",
+            "state": "",
+            "cycle": 2023,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2023-02-25",
+          "best_gross": 0.3,
+          "best_net": null,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 1,
+                "n_gross_pos": 1,
+                "n_net_pos": 0,
+                "max_gross": 0.24499950000000004,
+                "mean_gross": 0.24499950000000004,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 8,
+                "n_gross_pos": 7,
+                "n_net_pos": 0,
+                "max_gross": 0.29999999999999993,
+                "mean_gross": 0.14124993749999998,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 27,
+              "max_net": 0.19776799999999994,
+              "max_actual_dt_min": 20540.3,
+              "median_actual_dt_min": 7547.1,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 27,
+              "max_net": 0.19776799999999994,
+              "max_actual_dt_min": 20540.3,
+              "median_actual_dt_min": 7547.1,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "federal|president||False|2024": {
+          "meta": {
+            "level": "federal",
+            "office": "president",
+            "state": "",
+            "cycle": 2024,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2024-01-31",
+          "best_gross": 0.75,
+          "best_net": 0.5891,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 8,
+                "n_gross_pos": 8,
+                "n_net_pos": 8,
+                "max_gross": 0.45999999999999996,
+                "mean_gross": 0.3814375,
+                "max_net": 0.29379999999999995,
+                "max_net_rob": 0.29379999999999995
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 89,
+              "max_net": 0.589072,
+              "max_actual_dt_min": 158087.6,
+              "median_actual_dt_min": 39338.5,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 89,
+              "max_net": 0.589072,
+              "max_actual_dt_min": 158087.6,
+              "median_actual_dt_min": 39338.5,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "federal|senate|AZ|False|2024": {
+          "meta": {
+            "level": "federal",
+            "office": "senate",
+            "state": "AZ",
+            "cycle": 2024,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2024-11-05",
+          "best_gross": 0.35,
+          "best_net": 0.1824,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 1,
+                "n_gross_pos": 1,
+                "n_net_pos": 1,
+                "max_gross": 0.30000000000000004,
+                "mean_gross": 0.30000000000000004,
+                "max_net": 0.13368800000000006,
+                "max_net_rob": 0.13368800000000006
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 4,
+                "n_gross_pos": 4,
+                "n_net_pos": 3,
+                "max_gross": 0.30000000000000004,
+                "mean_gross": 0.24725000000000003,
+                "max_net": 0.13368800000000006,
+                "max_net_rob": 0.13368800000000006
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 49,
+              "max_net": 0.18236799999999997,
+              "max_actual_dt_min": 163347.8,
+              "median_actual_dt_min": 26257.1,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 49,
+              "max_net": 0.18236799999999997,
+              "max_actual_dt_min": 163347.8,
+              "median_actual_dt_min": 26257.1,
+              "n_within_true_lag": 0
+            }
+          }
+        },
+        "local|mayor||False|2023": {
+          "meta": {
+            "level": "local",
+            "office": "mayor",
+            "state": "",
+            "cycle": 2023,
+            "is_primary": false
+          },
+          "status": "evaluated",
+          "venues": [
+            "polymarket",
+            "predictit"
+          ],
+          "election_date": "2023-03-01",
+          "best_gross": 0.54,
+          "best_net": 0.371,
+          "windows": {
+            "15": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "60": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 0,
+                "n_gross_pos": 0,
+                "n_net_pos": 0,
+                "max_gross": null,
+                "mean_gross": null,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "240": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 1,
+                "n_gross_pos": 1,
+                "n_net_pos": 0,
+                "max_gross": 0.040000000000000036,
+                "mean_gross": 0.040000000000000036,
+                "max_net": null,
+                "max_net_rob": null
+              }
+            ],
+            "1440": [
+              {
+                "venue_pair": "polymarket+predictit",
+                "n_pairs": 7,
+                "n_gross_pos": 7,
+                "n_net_pos": 1,
+                "max_gross": 0.54,
+                "mean_gross": 0.1457142857142857,
+                "max_net": 0.37100000000000005,
+                "max_net_rob": 0.37100000000000005
+              }
+            ]
+          },
+          "lag": {
+            "1": {
+              "net_pos": 8,
+              "max_net": 0.37100000000000005,
+              "max_actual_dt_min": 19100.3,
+              "median_actual_dt_min": 8080.5,
+              "n_within_true_lag": 0
+            },
+            "2": {
+              "net_pos": 8,
+              "max_net": 0.37100000000000005,
+              "max_actual_dt_min": 19100.3,
+              "median_actual_dt_min": 8080.5,
+              "n_within_true_lag": 0
+            }
+          }
+        }
+      },
+      "raw_opps_headline_count": 0,
+      "raw_opps_net_positive": [],
+      "raw_opps_top_gross": []
+    }
+  },
+  "headline": {
+    "fully_specified_candidate_keys": 4,
+    "loose_candidate_keys": 4,
+    "net_positive_locks_15min_full": 0,
+    "net_positive_locks_15min_loose": 0,
+    "verdict": "NULL. The EXPANDED real-money set (PredictIt + Polymarket only; Kalshi history purged=0 rows; Manifold play-money excluded) yields essentially NO cross-venue overlap: race_group_id is per-venue, and on the canonical key only 4 fully-specified race (and 4 under the looser key) is quoted on BOTH venues. Cross-venue Dutch-book arb needs the SAME race on two venues simultaneously; that population is ~empty here, so the detector has almost nothing to evaluate -- a structural null, not a tradable edge. Fully-specified <=15min net-positive locks: 0. Loose-key <=15min net-positive locks: 0. Looser keys that DO overlap (national president, mayor-no-locality) pool heterogeneous sub-markets and are NOT genuine same-contract pairs. GRANULARITY ARTIFACT: the historical price panel is DAILY (Polymarket median inter-quote gap = 1440.0 min; PredictIt = 10080.0 min), so NO two cross-venue quotes are ever within 15-60 min -> the 15m/60m windows are empty by construction. The 240m/1440m and 1-2min-LAG 'net-positive' counts compare prices observed on DIFFERENT DAYS (the nearest forward fill is ~1 day away, NOT 1-2 min), so they are stale-price artifacts, NOT executable simultaneous locks. net_positive_within_true_lag (actual fill <= target+5min) = 0 in both variants. Bottom line: cross-venue arb is a STRUCTURAL NULL on this expanded historical set -- no shared same-race population AND no intraday simultaneity to lock against."
+  },
+  "ranOk": true
+}

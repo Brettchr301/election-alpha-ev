@@ -1,0 +1,642 @@
+[
+  {
+    "name": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Across the whole price domain, political binary markets are mis-calibrated in a smooth monotone way (favorite-longshot bias / political underconfidence): a single power-logit recalibration p* = sigmoid(theta * logit(p)) corrects it. Bet where p* and p disagree by more than fees+lag.",
+    "signal": "edge = p_star - p_market where p_star = 1/(1+exp(-theta*logit(p_market))); theta from data/calibration_theta.json or fit on discovery split via isotonic-then-power-logit MLE on outcome_won ~ p_market.",
+    "rule": "At entry horizon T-7d, for every market take side LONG-YES if edge>tau, LONG-NO if edge<-tau; tau = (taker fee + half-spread + slippage). Flat $1/bet. Hold to resolution. Discovery split fits theta; holdout evaluates with frozen theta.",
+    "params": {"horizon_days": "7", "theta": "fitted_or_le2026", "tau_fee_mult": "1.0", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta", "band_thetas"], "min_independent_N": "static", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB band 0.50-0.60 favorite-only carry T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Slight favorites (0.50-0.60) are under-priced vs realized win rate because of political underconfidence; buying YES in this band hits above implied.",
+    "signal": "indicator price_yes in [0.50,0.60) at T-7d; edge proxy = empirical_winrate(band) - mean(price_yes in band) on discovery split.",
+    "rule": "If price_yes in [0.50,0.60) at T-7d AND discovery-band edge>tau, buy YES, flat $1, hold to resolution. Long favorite leg only.",
+    "params": {"band": "[0.50,0.60)", "leg": "favorite_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "120 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB band 0.60-0.70 favorite-only carry T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Moderate favorites in 0.60-0.70 systematically resolve YES more often than priced.",
+    "signal": "price_yes in [0.60,0.70) at T-7d; edge = empirical_winrate(band)-mean_price(band).",
+    "rule": "Buy YES if in band and discovery edge>tau, flat $1, hold to resolution.",
+    "params": {"band": "[0.60,0.70)", "leg": "favorite_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "120 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB band 0.70-0.80 favorite-only carry T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Strong favorites 0.70-0.80 are under-priced; the cleanest part of the political-underconfidence curve.",
+    "signal": "price_yes in [0.70,0.80) at T-7d; edge from discovery band winrate.",
+    "rule": "Buy YES if in band and edge>tau, flat $1, hold to resolution.",
+    "params": {"band": "[0.70,0.80)", "leg": "favorite_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "120 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB band 0.80-0.90 favorite-only carry T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Heavy favorites 0.80-0.90 hit slightly above implied; thin per-bet edge but high hit rate.",
+    "signal": "price_yes in [0.80,0.90) at T-7d; edge from discovery band winrate minus mean price.",
+    "rule": "Buy YES if in band and edge>tau, flat $1, hold to resolution.",
+    "params": {"band": "[0.80,0.90)", "leg": "favorite_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "100 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB band 0.90-0.95 near-certain favorite carry T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Near-certain favorites 0.90-0.95 are under-priced relative to ~96-98% realized; small absolute edge, near-bond-like carry to settlement.",
+    "signal": "price_yes in [0.90,0.95) at T-7d; edge = discovery winrate - mean price.",
+    "rule": "Buy YES if edge>tau, flat $1, hold to resolution; watch tail-loss variance.",
+    "params": {"band": "[0.90,0.95)", "leg": "favorite_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "80 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB longshot-short band 0.01-0.05 (sell deep tails) T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Deep longshots 0.01-0.05 are over-priced (salience/lottery demand); selling YES (buying NO) harvests the favorite-longshot bias on the short side.",
+    "signal": "price_yes in [0.01,0.05) at T-7d; edge_short = mean_price(band) - discovery winrate(band) (positive => overpriced).",
+    "rule": "Buy NO (short YES) if edge_short>tau, flat $1, hold to resolution. Longshot-short leg only.",
+    "params": {"band": "[0.01,0.05)", "leg": "longshot_short", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "100 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB longshot-short band 0.05-0.10 T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Mild longshots 0.05-0.10 are over-priced vs realized; selling YES harvests the bias.",
+    "signal": "price_yes in [0.05,0.10) at T-7d; edge_short = mean_price - discovery winrate.",
+    "rule": "Buy NO if edge_short>tau, flat $1, hold to resolution.",
+    "params": {"band": "[0.05,0.10)", "leg": "longshot_short", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "100 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB longshot-short band 0.10-0.20 T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Longshots 0.10-0.20 over-priced but thinner edge than deep tails.",
+    "signal": "price_yes in [0.10,0.20) at T-7d; edge_short = mean_price - discovery winrate.",
+    "rule": "Buy NO if edge_short>tau, flat $1, hold to resolution.",
+    "params": {"band": "[0.10,0.20)", "leg": "longshot_short", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "120 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB both-legs barbell (long favorites>0.70, short longshots<0.10) T-7",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Combining the long-favorite and short-longshot legs into one market-neutral barbell maximizes net favorite-longshot harvest and diversifies idiosyncratic race risk.",
+    "signal": "long YES if price_yes>0.70 and edge>tau; short YES if price_yes<0.10 and edge_short>tau.",
+    "rule": "Each qualifying market gets $1 on its directional leg; portfolio is the union. Hold to resolution. Net P&L is the barbell harvest.",
+    "params": {"fav_band": ">0.70", "longshot_band": "<0.10", "leg": "both", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB horizon sweep T-1 (eve-of-resolution debias)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "At T-1 the residual mis-calibration is smallest (information converged) but settlement-lag carry is cleanest; tests whether bias survives to the eve.",
+    "signal": "edge = p_star - p_market at T-1d using frozen theta.",
+    "rule": "Bet direction of sign(edge) for |edge|>tau, flat $1, hold to resolution.",
+    "params": {"horizon_days": "1", "theta": "fitted", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB horizon sweep T-3 (debias)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "T-3 balances information convergence and remaining mis-pricing; candidate optimal horizon.",
+    "signal": "edge = p_star - p_market at T-3d, frozen theta.",
+    "rule": "Bet sign(edge) for |edge|>tau, flat $1, hold to resolution.",
+    "params": {"horizon_days": "3", "theta": "fitted", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB horizon sweep T-14 (debias)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "At T-14 mis-calibration is larger but noise and pre-resolution drift are larger too; tests early-entry edge persistence.",
+    "signal": "edge = p_star - p_market at T-14d, frozen theta.",
+    "rule": "Bet sign(edge) for |edge|>tau, flat $1, hold to resolution.",
+    "params": {"horizon_days": "14", "theta": "fitted", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB horizon sweep T-30 (early-entry debias)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Earliest entry (T-30) captures maximal mis-pricing if the bias is structural rather than information-driven; high variance.",
+    "signal": "edge = p_star - p_market at T-30d, frozen theta.",
+    "rule": "Bet sign(edge) for |edge|>tau, flat $1, hold to resolution.",
+    "params": {"horizon_days": "30", "theta": "fitted", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB isotonic recalibration map (monotone, all bands) T-7",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "A nonparametric monotone isotonic map p->p* captures band-specific kinks the smooth power-logit misses, giving sharper per-band edges.",
+    "signal": "p_star = IsotonicRegression(increasing).fit(price_yes, outcome_won) fitted on discovery split; edge = p_star - p_market.",
+    "rule": "On holdout, bet sign(edge) for |edge|>tau, flat $1, hold to resolution. Isotonic frozen from discovery only (no holdout leakage).",
+    "params": {"debias_map": "isotonic", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "400 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB Platt-scaling recalibration map T-7",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "A 2-parameter Platt logistic (a*logit(p)+b) recalibration corrects both slope (underconfidence) and intercept (partisan/level bias) of political markets.",
+    "signal": "p_star = sigmoid(a*logit(p_market)+b), (a,b) MLE on discovery outcome_won; edge = p_star - p_market.",
+    "rule": "Bet sign(edge) for |edge|>tau on holdout, flat $1, hold to resolution.",
+    "params": {"debias_map": "platt", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "350 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB logistic-spline (beta-calibration) map T-7",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Beta-calibration (3-param) flexibly fits asymmetric S-shaped mis-calibration where favorite and longshot biases differ in magnitude.",
+    "signal": "p_star = beta_calibration(price_yes; a,b,c) fitted on discovery; edge = p_star - p_market.",
+    "rule": "Bet sign(edge) for |edge|>tau on holdout, flat $1, hold to resolution.",
+    "params": {"debias_map": "beta_calibration", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "350 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB power-logit theta grid sweep (theta in {0.6..1.4})",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Edge magnitude is governed by a single steepness parameter theta; sweeping a grid maps the bias intensity and the breakeven theta where fees kill the edge.",
+    "signal": "for theta in grid, edge_theta = sigmoid(theta*logit(p)) - p; sensitivity curve of net P&L vs theta.",
+    "rule": "For each grid theta (frozen, fit ONLY on discovery to pick a single deployed theta), bet sign(edge_theta) for |edge|>tau on holdout. Report holdout Sharpe vs theta; pre-register the discovery-optimal theta to avoid grid-search leakage.",
+    "params": {"theta_grid": "[0.6,0.7,0.8,0.9,1.0,1.1,1.2,1.3,1.4]", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta"], "min_independent_N": "static", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB Kelly-sized debias (fractional Kelly on calibrated edge)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "If the calibrated edge is real, fractional-Kelly sizing on p_star vs price improves risk-adjusted return over flat sizing without changing the directional signal.",
+    "signal": "edge = p_star - p_market; Kelly fraction f = clip(k*(p_star - p_market)/(p_market*(1-p_market)), 0, f_max).",
+    "rule": "Bet f*bankroll in sign(edge) direction for |edge|>tau, hold to resolution. k=0.25 (quarter-Kelly), f_max=0.05. Compare Sharpe to flat-sizing twin.",
+    "params": {"sizing": "fractional_kelly", "k": "0.25", "f_max": "0.05", "horizon_days": "7", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB convergence-exit debias (exit when p crosses p_star)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Holding to resolution eats settlement variance; exiting when market price converges to the calibrated fair p_star captures the recalibration drift with less tail risk.",
+    "signal": "entry edge = p_star - p_market; exit when |p_market_t - p_star| < eps OR at resolution.",
+    "rule": "Enter sign(edge) at T-7d for |edge|>tau; exit at first daily close within eps=0.02 of p_star, else hold to resolution. Flat $1.",
+    "params": {"exit": "convergence", "eps": "0.02", "horizon_days": "7", "sizing": "flat"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB Polymarket fee-free venue debias (on-chain fills)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "On Polymarket (no taker fee for makers; small taker fee) the calibration edge survives net of real fills because the fee drag is minimal; uses actual executed fill prices not mid.",
+    "signal": "edge = p_star - fill_price where fill_price from oc fills; theta fitted on resolved panel.",
+    "rule": "Replay strategy against actual on-chain taker fills (block_ts, price, size_usdc, fee_usd_taker); bet sign(edge) for |edge|>fee/size, hold to resolution using outcome_won. Net of real fee_usd_taker.",
+    "params": {"venue": "polymarket", "fee_model": "actual_onchain", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB Kalshi fee-bearing venue debias",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Kalshi's per-contract fee (0.07*p*(1-p) style) raises the breakeven tau; the calibration edge may exist in raw price but be eaten by fees, making venue choice decisive.",
+    "signal": "edge_net = (p_star - p_market) - kalshi_fee(p_market); kalshi_fee = 0.07*ceil(p*(1-p)*100)/100 per contract per side.",
+    "rule": "Bet sign(edge_net) only if |edge_net|>0, hold to resolution. Compare net hit rate vs the Polymarket twin.",
+    "params": {"venue": "kalshi", "fee_model": "kalshi_per_contract", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "date", "yes_price", "result"], "min_independent_N": "200 markets", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "FLB PredictIt fee+withdrawal-drag debias",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "PredictIt's 10% profit fee + 5% withdrawal fee historically swamped the calibration edge; included as a fee-stress null leg to bound what's deployable.",
+    "signal": "edge_net = (p_star - p_market) - 0.10*expected_profit - 0.05*withdrawal; expected_profit from p_star.",
+    "rule": "Bet sign(edge_net) if positive, hold to resolution. Mostly a control showing fees dominate.",
+    "params": {"venue": "predictit", "fee_model": "10pct_profit_plus_5pct_withdraw", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "predictit_panel", "granularity": "daily", "fields": ["contract_id", "date", "price", "outcome"], "min_independent_N": "150 markets", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "FLB cross-venue calibration spread (same race, fee-free vs fee-bearing)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "If the favorite-longshot bias is stronger on retail-heavy venues, paired snapshots of the same race let you bet the leg with the larger calibration edge while hedging idiosyncratic outcome risk.",
+    "signal": "for paired markets, edge_v = p_star - p_v per venue; trade leg with max |edge_v|.",
+    "rule": "On xvenue_panel paired rows, take the larger-edge leg net of that venue's fees, hold to resolution. Not pure arb (single outcome) but compares which venue carries the bias.",
+    "params": {"venues": "polymarket_vs_kalshi", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["race_id", "venue", "date", "price_yes", "outcome_won"], "min_independent_N": "80 paired races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB partisan-asymmetry recalibration (Dem-vs-Rep theta split)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Political underconfidence is partisan-asymmetric: markets historically under-priced one party's favorites (e.g. 2022 Dems) more than the other; fitting separate debias maps per party-of-favorite outperforms a single global map.",
+    "signal": "p_star = sigmoid(theta_party * logit(p)) with theta_party in {theta_dem, theta_rep} keyed by which party's YES the contract is; edge = p_star - p_market.",
+    "rule": "Fit theta_dem, theta_rep on discovery split per party label; on holdout bet sign(edge) for |edge|>tau, hold to resolution. WARNING: party label must be assignable at trade time, not post-hoc.",
+    "params": {"split": "party_of_favorite", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "party", "date", "price_yes", "outcome_won"], "min_independent_N": "300 markets (150/party)", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB office-type stratified debias (Senate/House/Gov/Pres/Primary)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Calibration error varies by office type: thin down-ballot and primary markets are far more mis-calibrated than headline presidential markets; a per-office debias map concentrates edge where liquidity is thin.",
+    "signal": "p_star = office-specific isotonic/power-logit map; edge = p_star - p_market; office in {senate,house,gov,pres,primary}.",
+    "rule": "Fit one map per office on discovery; bet sign(edge) for |edge|>tau on holdout, hold to resolution. Expect biggest net edge in primaries/house.",
+    "params": {"strata": "office_type", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "office_type", "date", "price_yes", "outcome_won"], "min_independent_N": "60 markets per office", "on_hand": true},
+      {"name": "resolved_markets_expanded", "granularity": "daily", "fields": ["market_id", "office_type", "price_yes", "outcome_won"], "min_independent_N": "expanded multi-cycle", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB primaries-only deep-debias (thin multi-candidate fields)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB office-type stratified debias (Senate/House/Gov/Pres/Primary)",
+    "hypothesis": "Multi-candidate primary markets have the worst calibration (overpriced field longshots, underpriced frontrunners) due to thin liquidity and lottery demand.",
+    "signal": "primary-only isotonic map; edge = p_star - p_market; restrict to primary office_type.",
+    "rule": "Bet sign(edge) for |edge|>tau on holdout primary markets, hold to resolution.",
+    "params": {"strata": "primary_only", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_markets_expanded", "granularity": "daily", "fields": ["market_id", "office_type", "price_yes", "outcome_won"], "min_independent_N": "100 primary markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB liquidity-gated debias (only bet when book is deep enough)",
+    "class": "microstructure",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Calibration edge is only capturable where slippage is small; gating debias trades by realized fill depth turns a paper edge into a net-positive one and avoids the thinnest-book traps.",
+    "signal": "edge = p_star - p_market AND fillable_size(price) >= S_min from on-chain fill clustering near entry.",
+    "rule": "Take the debias trade only if cumulative on-chain fill volume within 1c of entry >= $500 in the entry window; else skip. Net of actual fee_usd_taker, hold to resolution.",
+    "params": {"liquidity_gate_usd": "500", "slippage_band": "0.01", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "120 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB staleness-gated debias (skip stale-quote markets)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "FLB liquidity-gated debias (only bet when book is deep enough)",
+    "hypothesis": "Apparent calibration edge in stale, low-trade markets is illusory (price never moved to reflect info); filtering by recent trade activity removes false signal.",
+    "signal": "edge>tau AND trades_in_last_24h >= K (from fill timestamps); staleness = days since last fill.",
+    "rule": "Take debias trade only if >=K=3 fills in prior 24h; else skip. Hold to resolution, net of fees.",
+    "params": {"min_trades_24h": "3", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "outcome_won"], "min_independent_N": "120 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB drift-conditioned debias (only when price drifting toward fair)",
+    "class": "behavioral",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Calibration edges realize faster when price is already drifting toward the calibrated fair value; conditioning entry on confirming drift improves timing and net return.",
+    "signal": "edge = p_star - p_market AND sign(drift_7d) == sign(edge) using features_v2 drift_7d.",
+    "rule": "Enter sign(edge) only when 7-day drift agrees with the calibration direction (momentum-confirmed mean-reversion to fair), flat $1, hold to resolution.",
+    "params": {"drift_window": "7d", "confirm": "drift_agrees", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB consensus-spread-gated debias (wide aggregator disagreement)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB drift-conditioned debias (only when price drifting toward fair)",
+    "hypothesis": "Calibration error is largest when the market disagrees most with the polling/aggregator consensus; gating by consensus_spread concentrates the edge.",
+    "signal": "edge = p_star - p_market AND |consensus_spread| > s_min (features_v2).",
+    "rule": "Enter sign(edge) only when consensus_spread is wide (top quartile on discovery), flat $1, hold to resolution.",
+    "params": {"gate": "consensus_spread_top_quartile", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "250 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB time-decay favorite carry (theta-adjusted near-certain, intraday fills)",
+    "class": "event-driven",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "For stable near-certain favorites, the gap between calibrated p_star and price closes as a near-deterministic carry into settlement; harvesting it daily across many such markets is a low-vol yield, distinct from one-shot debias.",
+    "signal": "select markets with p_market in [0.85,0.97] AND realized 7d volatility < v_max AND p_star>p_market; carry = (1 - p_market) decay per day to resolution.",
+    "rule": "Buy YES at entry, accrue toward resolution; size inversely to days_to_resolution. Net of on-chain fees. Diversify across many simultaneous stable favorites to control tail.",
+    "params": {"price_band": "[0.85,0.97]", "vol_max": "low", "sizing": "inverse_dtr", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "fee_usd_taker", "outcome_won"], "min_independent_N": "100 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB cross-domain calibration transfer (sports/crypto theta -> politics)",
+    "class": "cross-domain",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The favorite-longshot debias map fitted on a DIFFERENT domain (sports or crypto binaries) transfers to political markets out-of-sample, proving the bias is structural-behavioral not race-specific overfitting; strongest leakage-free evidence.",
+    "signal": "theta_transfer fitted on non-political resolved binaries; applied to political price_yes: edge = sigmoid(theta_transfer*logit(p)) - p.",
+    "rule": "Fit debias map ONLY on sports/crypto markets; deploy frozen on political holdout. Bet sign(edge) for |edge|>tau, hold to resolution. Zero in-domain fitting = strongest anti-overfit guard.",
+    "params": {"source_domain": "sports_or_crypto", "target_domain": "politics", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "domain", "price_yes", "outcome_won"], "min_independent_N": "300 political + 300 source", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["category", "yes_price", "result"], "min_independent_N": "300 non-political", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB cross-cycle calibration transfer (fit 2018/2020 -> trade 2022/2024)",
+    "class": "cross-domain",
+    "template_or_variant": "variant",
+    "of_template": "FLB cross-domain calibration transfer (sports/crypto theta -> politics)",
+    "hypothesis": "A debias map fitted on early cycles predicts the bias in later cycles; temporal out-of-sample transfer guards against single-cycle (2022) artifact that broke prior 'alpha'.",
+    "signal": "theta fitted on 2018+2020 resolved markets; edge applied to 2022/2024 markets.",
+    "rule": "Freeze theta from early cycles; bet sign(edge) for |edge|>tau on later-cycle holdout, hold to resolution. Cluster-robust by cycle.",
+    "params": {"fit_cycles": "2018,2020", "test_cycles": "2022,2024", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_markets_expanded", "granularity": "daily", "fields": ["market_id", "cycle", "price_yes", "outcome_won"], "min_independent_N": "200 markets/cycle", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB down-ballot-only debias (House/local thin markets)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB office-type stratified debias (Senate/House/Gov/Pres/Primary)",
+    "hypothesis": "Down-ballot House/local markets carry the largest calibration error from low attention and thin liquidity; isolating them maximizes edge while staying clear of efficient headline races.",
+    "signal": "down-ballot isotonic map; edge = p_star - p_market; restrict office_type in {house, local}.",
+    "rule": "Bet sign(edge) for |edge|>tau on holdout down-ballot markets, hold to resolution.",
+    "params": {"strata": "down_ballot", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_markets_expanded", "granularity": "daily", "fields": ["market_id", "office_type", "price_yes", "outcome_won"], "min_independent_N": "120 down-ballot markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB Brier-improvement gated debias (only trade where map beats market)",
+    "class": "ML",
+    "template_or_variant": "variant",
+    "of_template": "FLB isotonic recalibration map (monotone, all bands) T-7",
+    "hypothesis": "Only deploy in price regions where the recalibration map demonstrably lowers Brier score on discovery; this is a principled per-band edge filter that avoids regions where the market is already well-calibrated.",
+    "signal": "per-band delta_brier = brier(p_market) - brier(p_star) on discovery; trade only bands with delta_brier>0 (with bootstrap CI excluding 0).",
+    "rule": "On holdout, take debias trades only in Brier-improving bands, sign(edge), |edge|>tau, hold to resolution.",
+    "params": {"gate": "delta_brier_positive_ci", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "400 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB flat-vs-Kelly A/B twin on identical signal",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB Kelly-sized debias (fractional Kelly on calibrated edge)",
+    "hypothesis": "Isolates the sizing axis: same calibrated signal, only sizing differs (flat vs quarter-Kelly), to attribute any Sharpe difference purely to sizing not signal.",
+    "signal": "shared edge = p_star - p_market; two sizing arms applied to the identical trade set.",
+    "rule": "Arm A flat $1; Arm B quarter-Kelly. Identical entries/exits at T-7, hold to resolution. Report paired Sharpe/return delta.",
+    "params": {"axis": "sizing", "arms": "flat|quarter_kelly", "horizon_days": "7", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB hold-vs-convergence A/B twin on identical signal",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB convergence-exit debias (exit when p crosses p_star)",
+    "hypothesis": "Isolates the exit axis: same calibrated entries, one arm holds to resolution, the other exits on convergence, to measure whether settlement variance or convergence drift dominates net return.",
+    "signal": "shared entry edge = p_star - p_market at T-7; exit policy differs by arm.",
+    "rule": "Arm A hold-to-resolution; Arm B convergence-exit (eps=0.02). Identical entries, flat $1. Report paired return/vol delta.",
+    "params": {"axis": "exit", "arms": "hold|convergence", "eps": "0.02", "horizon_days": "7", "sizing": "flat"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB volume-weighted-fill debias (VWAP entry net of slippage)",
+    "class": "microstructure",
+    "template_or_variant": "variant",
+    "of_template": "FLB Polymarket fee-free venue debias (on-chain fills)",
+    "hypothesis": "Using realistic VWAP fill instead of last-trade price for entry shows whether the calibration edge survives the slippage of actually building the position.",
+    "signal": "edge = p_star - vwap_entry where vwap_entry = size-weighted fill price over the entry window from oc fills.",
+    "rule": "Compute VWAP over a fixed $-notional execution window; enter sign(edge) if |edge|>fee, hold to resolution, net of fee_usd_taker. Realistic-execution stress of the headline edge.",
+    "params": {"entry_price": "vwap", "exec_notional": "$200", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "120 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB longshot-short with stop (cap tail when longshot surges)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB longshot-short band 0.05-0.10 T-7",
+    "hypothesis": "Shorting longshots has fat left-tail (the longshot occasionally wins big); a price-based stop caps that tail and may improve risk-adjusted harvest despite giving up some edge.",
+    "signal": "entry: short YES if price_yes in [0.03,0.12] and overpriced; stop if price_yes rises above 0.25.",
+    "rule": "Buy NO at entry; exit (buy back) if YES price >= stop=0.25, else hold to resolution. Flat $1. Compare to no-stop twin.",
+    "params": {"band": "[0.03,0.12]", "leg": "longshot_short", "stop_yes": "0.25", "horizon_days": "7", "sizing": "flat"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "150 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB theta-from-Le2026 deploy (frozen external calibration, no in-sample fit)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Deploying the externally-published Le (2026) theta with ZERO in-sample fitting is the cleanest leakage-free test: if it makes money on our holdout, the bias is genuinely structural and not fit to our data.",
+    "signal": "edge = sigmoid(theta_le*logit(p)) - p using calibration_theta.json without any local refit.",
+    "rule": "Bet sign(edge) for |edge|>tau on the never-touched holdout, hold to resolution. No discovery fitting at all.",
+    "params": {"theta": "le2026_frozen", "in_sample_fit": "none", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta"], "min_independent_N": "static", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB band x horizon interaction grid (5c bands x {1,3,7,14,30}d)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "The calibration edge surface is jointly a function of price-band and horizon; mapping the full grid locates the single (band,horizon) cell with the most robust net edge and reveals whether edge decays toward resolution.",
+    "signal": "for each (5c band, horizon) cell: edge = empirical_winrate(cell) - mean_price(cell) on discovery; deploy only the pre-registered discovery-best cell on holdout.",
+    "rule": "Build the band x horizon edge heatmap on discovery; pre-register ONE cell; evaluate that single cell on holdout to avoid multiple-testing inflation (BH-correct if reporting all cells). Flat $1, hold to resolution.",
+    "params": {"bands": "5c_buckets_0.01-0.99", "horizons": "[1,3,7,14,30]", "select": "preregistered_best_cell", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "500 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "FLB placebo-band null leg (0.45-0.55 toss-ups, expect zero edge)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Toss-up band 0.45-0.55 should have ~zero calibration edge by construction; if the harness shows 'edge' here it indicates leakage/overfitting. Built-in placebo control, not a real money strategy.",
+    "signal": "edge = p_star - p_market for price_yes in [0.45,0.55].",
+    "rule": "Apply identical debias-trade machinery to the toss-up band; expected net P&L ~ 0. Non-zero result flags a harness bug.",
+    "params": {"band": "[0.45,0.55]", "role": "placebo_control", "horizon_days": "7", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won"], "min_independent_N": "120 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "FLB favorite-only flat band 0.60-0.85 (deployable core, T-3)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "The most deployable cell pools 0.60-0.85 favorites at T-3 (high hit-rate, modest per-bet edge, low variance, no longshot tail); candidate real strategy if anything survives.",
+    "signal": "price_yes in [0.60,0.85] at T-3d and discovery band edge>tau.",
+    "rule": "Buy YES across the pooled band, flat $1 per market, hold to resolution. Favorite leg only, no shorting.",
+    "params": {"band": "[0.60,0.85]", "leg": "favorite_only", "horizon_days": "3", "sizing": "flat", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "outcome_won", "days_to_resolution"], "min_independent_N": "250 markets in band", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "FLB cluster-robust pooled debias (one bet per race-cluster)",
+    "class": "behavioral",
+    "template_or_variant": "variant",
+    "of_template": "FLB global debias map (power-logit theta, all bands, hold-to-resolution)",
+    "hypothesis": "Correlated markets within a race/state inflate apparent N; collapsing each correlated cluster to one independent bet gives the honest, cluster-robust edge that survived prior null-busting scrutiny.",
+    "signal": "edge = p_star - p_market, but positions aggregated to one net bet per pre-defined cluster (state x cycle x office).",
+    "rule": "Form clusters; take a single net-direction bet per cluster sized to the cluster's mean edge; hold to resolution. Inference uses cluster count as N, not market count.",
+    "params": {"cluster_key": "state_cycle_office", "horizon_days": "7", "sizing": "flat_per_cluster", "exit": "hold_to_resolution"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "state", "cycle", "office_type", "price_yes", "outcome_won"], "min_independent_N": "60 independent clusters", "on_hand": true},
+      {"name": "resolved_markets_expanded", "granularity": "daily", "fields": ["market_id", "state", "cycle", "price_yes", "outcome_won"], "min_independent_N": "expanded clusters", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

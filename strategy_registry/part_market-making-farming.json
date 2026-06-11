@@ -1,0 +1,347 @@
+[
+  {
+    "name": "Passive symmetric two-sided spread capture (baseline MM)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "On thin election markets, a non-toxic liquidity provider earns the half-spread on uninformed crossing flow; if flow is balanced and mid is a martingale, captured spread minus fees exceeds inventory drift.",
+    "signal": "Reconstructed touch spread = best_ask - best_bid proxied from consecutive fill prices on opposite sides within a short window; balanced-flow ratio = buy_usdc / (buy_usdc+sell_usdc) over rolling window.",
+    "rule": "Simulate resting a YES bid at mid - w/2 and YES ask at mid + w/2 with width w. A passive fill is booked when a taker trade prints at/through the quote. PnL per round-turn = w - fee_usd_taker_implied - adverse_move(mid after H minutes). Hold to flat at end of session; size fixed notional per quote. No quoting when only one-sided flow observed.",
+    "params": {"width_w": "[0.01,0.02,0.04]", "horizon_H_min": "[5,30,120]", "max_inventory_usdc": "[200,1000]", "rebalance": "flat-at-eod"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "race_key", "market_uid"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Adverse-selection-gated MM (post-fill drift toxicity filter)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Most MM losses on prediction markets come from a minority of informed fills that drift hard against the maker; gating quotes off realized post-fill toxicity keeps the benign half-spread while shedding the toxic tail.",
+    "signal": "toxicity_t = sign(taker_side)*(mid(t+H) - fill_price)/fill_price computed on the FILL TAPE; rolling per-market median toxicity over trailing K fills.",
+    "rule": "Estimate trailing realized adverse-selection cost per market from prior fills (leak-free, only fills before decision t). Quote width w only when trailing median toxicity < tau; otherwise stand aside (no quote). Booked PnL = half-spread captured minus realized adverse move minus fee. Placebo: shuffle toxicity labels across fills -> gate value should vanish.",
+    "params": {"tau": "[0.005,0.01,0.02]", "K_trailing_fills": "[20,50]", "width_w": "[0.02,0.04]", "H_min": "[15,60]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Calm-market-only MM (realized-vol regime gate)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Passive symmetric two-sided spread capture (baseline MM)",
+    "hypothesis": "Spread capture is profitable only in low-volatility regimes; in high realized-vol windows mid moves swamp the half-spread, so restricting quoting to calm windows raises net edge.",
+    "signal": "realized_vol = std of log mid-returns over trailing W minutes from fill-implied mids; regime = vol percentile vs that market's own trailing distribution.",
+    "rule": "Run baseline two-sided quoting, but only enable quotes when trailing realized vol is in the bottom q-quantile of the market's history (computed strictly from past fills). Same width/horizon/PnL accounting as baseline. Compare net edge calm-only vs always-on.",
+    "params": {"vol_window_W_min": "[30,120]", "calm_quantile_q": "[0.3,0.5]", "width_w": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Inventory-managed skew quoting (Avellaneda-Stoikov style)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Symmetric quoting accumulates dangerous directional inventory in trending election markets; skewing reservation price by current inventory (lean quotes to offload risk) reduces terminal inventory variance and the cost of being run over.",
+    "signal": "current_inventory q_t (signed shares held in sim); reservation_price r = mid - q_t*gamma*sigma^2*(T-t); optimal half-spread delta ~ gamma*sigma^2*(T-t) + (2/gamma)*ln(1+gamma/kappa) where sigma=realized vol, kappa=fill-arrival intensity from tape.",
+    "rule": "Quote bid=r-delta, ask=r+delta with r and delta updated each fill event. As inventory grows long, both quotes shift down so the ask is more likely to be hit (offload). Terminal PnL = spread captured minus terminal-inventory mark-to-resolution. Placebo: set gamma=0 (collapses to symmetric baseline) and compare inventory variance + net PnL.",
+    "params": {"gamma_risk_aversion": "[0.05,0.1,0.3]", "kappa_from": "tape-estimated", "T_session": "per-day", "sigma_window_min": "[60]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won", "resolved_ts"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Reward-aware LP EV farming (Polymarket liquidity rewards)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket's liquidity-mining rewards pay LPs to keep tight two-sided quotes near mid; total LP EV = spread capture + reward_share - adverse_selection - inventory_drift, and there exist markets where reward_share dominates so net EV is positive even at break-even spread.",
+    "signal": "reward_share_per_$ = (market reward emission rate)/(competing in-band liquidity); in-band requirement (within +/-c of mid, min size); my_share = my_eligible_size / total_eligible_size.",
+    "rule": "Quote two-sided within the reward band; accrue per-epoch reward proportional to eligible size and proximity score, net of spread/adverse/fees from the fill tape. Enter markets where projected reward_share_per_$ exceeds an adverse-selection hurdle. Placebo: set reward emission to zero -> net EV must collapse to the bare-MM number (proves reward is the edge, not skill).",
+    "params": {"reward_band_c": "[0.03,0.10]", "min_quote_size": "[50,200]", "hurdle_adverse_bps": "[20,50]", "epoch": "daily"},
+    "data_sources": [
+      {"name": "polymarket_reward_emissions", "granularity": "daily", "fields": ["market", "epoch", "reward_emission_usdc", "in_band_liquidity_total", "proximity_rule"], "min_independent_N": "40 markets", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Reward-band proximity optimizer (reward-aware width/skew variant)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Reward-aware LP EV farming (Polymarket liquidity rewards)",
+    "hypothesis": "Reward programs weight LP score by closeness to mid and by two-sided balance; quoting exactly at the reward-maximizing proximity (not tighter) maximizes reward_share per unit adverse-selection exposure.",
+    "signal": "proximity_score(c) per the program's scoring curve vs realized adverse-selection cost at band width c; reward/adverse ratio as function of c.",
+    "rule": "Grid the quote distance c from mid; for each c compute reward_share(c) - adverse(c) - fee, pick c* maximizing net EV per market-epoch. Re-solve c* each epoch from trailing data only. Compare against fixed-band reward farming.",
+    "params": {"band_grid_c": "[0.01,0.02,0.03,0.05,0.08]", "rebalance_epoch": "daily"},
+    "data_sources": [
+      {"name": "polymarket_reward_emissions", "granularity": "daily", "fields": ["market", "epoch", "reward_emission_usdc", "proximity_rule", "two_sided_requirement"], "min_independent_N": "40 markets", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Reward-share crowding-aware market selection",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Reward-aware LP EV farming (Polymarket liquidity rewards)",
+    "hypothesis": "Reward yield per LP is diluted by competing in-band liquidity; allocating capital to under-crowded reward markets (high emission, low competing depth) beats spraying capital uniformly.",
+    "signal": "yield_proxy = reward_emission_usdc / in_band_liquidity_total per market-epoch; rank markets by yield_proxy net of an adverse-selection penalty.",
+    "rule": "Each epoch, allocate the LP budget across markets proportional to clipped yield_proxy above a hurdle; withdraw from markets whose yield_proxy falls below hurdle. Placebo: random market allocation should erase the yield advantage.",
+    "params": {"yield_hurdle": "[0.0005,0.002]", "top_k_markets": "[5,15]", "alloc": "proportional|equal"},
+    "data_sources": [
+      {"name": "polymarket_reward_emissions", "granularity": "daily", "fields": ["market", "epoch", "reward_emission_usdc", "in_band_liquidity_total"], "min_independent_N": "50 markets", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Counterparty-toxicity-scaled spread (smart-wallet gate)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Adverse-selection-gated MM (post-fill drift toxicity filter)",
+    "hypothesis": "A small set of wallets are persistently informed; widening (or refusing) quotes specifically against historically toxic counterparties keeps benign retail half-spread while avoiding informed fills.",
+    "signal": "wallet_toxicity_rank = trailing realized post-fill drift attributable to each taker wallet (leak-free, prior fills only); per incoming fill, expected toxicity = lookup(taker_wallet).",
+    "rule": "Scale quoted width w_i = w0 * (1 + lambda*wallet_toxicity_rank(counterparty)); refuse fill (no quote) above a toxicity ceiling. Requires per-fill counterparty wallet (not in on-hand tape). Placebo: shuffle wallet->toxicity mapping.",
+    "params": {"lambda": "[1,3]", "toxicity_ceiling": "[0.8,0.95]", "min_wallet_fills": "[10]"},
+    "data_sources": [
+      {"name": "polymarket_trades_with_wallet", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "maker_wallet", "taker_wallet"], "min_independent_N": "40 markets", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Maker-rebate / fee-tier harvesting overlay",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Where the venue charges takers but not makers (or pays maker rebates), the fee asymmetry itself is positive carry for the passive side independent of any price edge; harvest it by always providing rather than taking.",
+    "signal": "fee asymmetry = taker_fee_bps - maker_fee_bps per venue/market; on-hand fee_usd_taker / (size_usdc*price) gives realized taker fee, maker side assumed 0.",
+    "rule": "Simulate always being the maker (provide) on otherwise neutral, balanced-flow markets; accumulate maker-side fee advantage minus realized adverse selection. The edge is the rebate/fee-asymmetry, not forecasting. Placebo: set maker fee = taker fee -> overlay edge must vanish.",
+    "params": {"venue": "polymarket", "balanced_flow_filter": "[0.4,0.6]", "min_size": "[50]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ts", "yes_bid", "yes_ask", "volume", "fee_schedule"], "min_independent_N": "30 markets", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Liquidity-withdrawal-before-resolution farming",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Adverse selection rises sharply as resolution nears (informed flow concentrates pre-settlement); farming rewards/spread far from resolution but withdrawing before the toxic terminal window maximizes net LP EV.",
+    "signal": "days_to_resolution from resolved_ts - block_ts; per-DTE-bucket realized adverse-selection cost from the fill tape.",
+    "rule": "Provide liquidity only while DTE > d*, withdraw (stop quoting) inside the terminal window. Calibrate d* on the discovery split as the DTE where bucketed adverse cost exceeds captured spread+reward. Apply unchanged to holdout. Placebo: random withdrawal DTE.",
+    "params": {"d_star_days": "[1,3,7]", "width_w": "[0.02,0.04]", "include_reward": "[true,false]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "resolved_ts", "outcome_won", "pre_resolution"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Width as function of time-to-resolution (DTE-scaled spread)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Liquidity-withdrawal-before-resolution farming",
+    "hypothesis": "Rather than a hard withdrawal cutoff, monotonically widening quotes as resolution approaches optimally trades reward eligibility against rising terminal toxicity.",
+    "signal": "DTE; realized adverse cost per DTE bucket from tape.",
+    "rule": "Set width w(DTE) = w_min + a*max(0, d_ref - DTE); keep quoting throughout but progressively widen. Fit a, d_ref on discovery split, freeze for holdout. Compare smooth-widening vs hard-cutoff variant and vs flat width.",
+    "params": {"w_min": "[0.01,0.02]", "a": "[0.002,0.01]", "d_ref_days": "[7,14]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "resolved_ts", "outcome_won"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Time-of-day session-quality quoting (high-quality-hours MM)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Liquidity quality varies by UTC hour/weekday; some sessions are dominated by benign retail flow (low post-trade drift) where passive spread capture is net positive, others by informed bursts where it is negative.",
+    "signal": "per (UTC-hour, weekday) bucket: median spread proxy, fill arrival rate, and realized post-trade drift (toxicity) from the fill tape.",
+    "rule": "Score each session bucket on the discovery split; quote two-sided only in top-quartile (low-toxicity, adequate-flow) buckets; size inverse to bucket toxicity. Freeze bucket scores, apply to holdout. Placebo: permute hour labels.",
+    "params": {"bucket": "hour-x-weekday", "select_quantile": "[0.25,0.5]", "width_w": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Order-flow-imbalance-skewed quoting (OFI lean)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Short-horizon trade-flow imbalance predicts the next mid move; a maker who skews quotes against incoming pressure (back away on the pressured side, lean into the relieved side) avoids being picked off and captures mean reversion.",
+    "signal": "OFI = (buy_usdc - sell_usdc)/(buy_usdc + sell_usdc) over trailing window; signed flow intensity from the fill tape.",
+    "rule": "Shift reservation price by -beta*OFI (widen/withdraw on the heavily-bought side, tighten on the sold side). Book passive fills and post-fill drift. Compare OFI-skew vs symmetric. Placebo: shuffle OFI sign vs future mid.",
+    "params": {"ofi_window_min": "[5,15,60]", "beta": "[0.01,0.05]", "width_w": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Trade-size-tiered quoting (whale-fade, minnow-fill)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Order-flow-imbalance-skewed quoting (OFI lean)",
+    "hypothesis": "Large takers (whales) are more likely informed than small takers; preferentially filling small orders and widening/refusing large ones improves the maker's flow mix.",
+    "signal": "per-fill size_usdc percentile within the market; realized post-fill toxicity conditioned on size bucket.",
+    "rule": "Cap fillable size at the s-th size percentile; widen quotes for larger fills. Estimate toxicity-by-size on discovery split. Placebo: shuffle size->toxicity link.",
+    "params": {"size_cap_pct": "[0.8,0.9]", "wide_mult_large": "[2,4]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "shares"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue maker hedge (quote one venue, hedge on cheaper-fee venue)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Provide passive liquidity on the high-spread/high-reward venue and immediately offload inventory on the tighter, cheaper venue, converting cross-venue spread + reward into delta-neutral carry without taking outright directional risk.",
+    "signal": "paired snapshot yes_price_a vs yes_price_b on the same race; venue spread + fee differential; my fill on venue A.",
+    "rule": "On a passive fill at venue A, hedge same exposure on venue B at the snapshot price; net = captured_spread_A + reward_A - hedge_cost_B - fees. Only act when the paired venues are directionally consistent (dir_ok). Note: static cross-venue arb is PROVEN NULL, so the hedge here is risk-management, edge must come from reward/spread not the price gap. Placebo: remove reward and venue-spread -> edge collapses.",
+    "params": {"min_venue_spread": "[0.02,0.05]", "dt_minutes_max": "[15,60]", "require_dir_ok": "true"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "intraday", "fields": ["race_key", "yes_price_a", "yes_price_b", "winp_a", "winp_b", "dt_minutes", "dir_ok_a", "dir_ok_b", "days_to_election"], "min_independent_N": "60 paired snapshots", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Stale-quote reward harvesting (provide only when book is stale)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Calm-market-only MM (realized-vol regime gate)",
+    "hypothesis": "When time since last trade is long (stale, sleepy market) incoming flow is least informed; concentrating LP presence in stale windows captures reward and benign spread with minimal adverse selection.",
+    "signal": "staleness = block_ts - block_ts(prev fill); rolling fill-arrival intensity from tape.",
+    "rule": "Quote two-sided only when trailing inter-trade gap exceeds g (sleepy regime); withdraw when arrival intensity spikes (waking up = possible informed event). Placebo: invert (quote only in active windows) should be worse.",
+    "params": {"stale_gap_min": "[30,120]", "wake_intensity_z": "[2,3]", "width_w": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "News/event-driven quote-pull (informed-burst avoidance)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Adverse-selection-gated MM (post-fill drift toxicity filter)",
+    "hypothesis": "Adverse selection clusters around scheduled and unscheduled events (debates, primary nights, vote-count drops); pulling quotes around event windows avoids the most toxic flow.",
+    "signal": "event proximity = |block_ts - event_ts| from a calendar of debates/primary dates (election_date, race_type); plus endogenous burst detector = trade-rate z-score from tape.",
+    "rule": "Suspend quoting within +/-h of known events and during detected bursts; resume after the burst decays. Captured spread/reward only outside event windows. Placebo: random event timestamps should not help.",
+    "params": {"event_window_h": "[2,12,48]", "burst_z": "[2.5]", "use_scheduled": "[true,false]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "race_type", "election_date"], "min_independent_N": "30 races", "on_hand": true},
+      {"name": "election_event_calendar", "granularity": "static", "fields": ["race_key", "event_type", "event_ts"], "min_independent_N": "30 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Mid-range price-band MM (avoid 0/1 pinning toxicity)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Passive symmetric two-sided spread capture (baseline MM)",
+    "hypothesis": "Near-certain markets (price near 0 or 1) have asymmetric tail toxicity (a maker selling cheap longshots gets adversely selected on surprises); restricting MM to the mid price band where outcomes are genuinely uncertain improves the flow mix.",
+    "signal": "fill price level; distance of mid from {0,1}.",
+    "rule": "Quote two-sided only when p_lo < mid < p_hi; otherwise stand aside. Same PnL accounting as baseline. Compare band-restricted vs full-range.",
+    "params": {"p_lo": "[0.10,0.20]", "p_hi": "[0.80,0.90]", "width_w": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Two-sided balance-enforced quoting (reward two-sided requirement)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Reward-aware LP EV farming (Polymarket liquidity rewards)",
+    "hypothesis": "Reward programs require genuinely two-sided quotes; enforcing balanced inventory (only earn reward when both sides are live and inventory near flat) maximizes reward eligibility while capping directional risk.",
+    "signal": "two_sided_eligibility flag = both bid and ask within band AND |inventory| < cap; reward accrues only when eligible.",
+    "rule": "Quote both sides; if inventory drifts beyond cap, requote to rebalance (lean to offload) even at the cost of a tick, to preserve reward eligibility. Net = reward + spread - rebalancing cost - adverse. Placebo: zero reward.",
+    "params": {"inv_cap_usdc": "[200,500]", "rebalance_tick": "[0.01,0.02]", "band_c": "[0.05]"},
+    "data_sources": [
+      {"name": "polymarket_reward_emissions", "granularity": "daily", "fields": ["market", "epoch", "reward_emission_usdc", "two_sided_requirement", "in_band_liquidity_total"], "min_independent_N": "40 markets", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "40 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Queue-position-aware passive vs cross execution (maker execution alpha)",
+    "class": "market-making",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Choosing to post passively vs cross the spread based on estimated fill probability and expected adverse selection saves the half-spread on the orders that would have filled benignly, a pure execution edge for an LP that also needs to enter/exit.",
+    "signal": "P(passive fill within H | recent arrival rate, spread, OFI) estimated from the fill tape (no L3 needed if approximated by arrival intensity); expected adverse if filled.",
+    "rule": "Post passive when P(fill)>p* AND expected adverse < spread/2, else cross. Measure slippage saved vs always-cross baseline. Note: book/queue granularity is approximate without L3 — full version needs L3; tape-approx version is on-hand.",
+    "params": {"p_star": "[0.4,0.6]", "H_min": "[5,30]", "approx_mode": "tape-arrival"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true},
+      {"name": "polymarket_l3_book", "granularity": "trade", "fields": ["ts", "order_id", "queue_pos", "add", "cancel", "depth_ahead"], "min_independent_N": "30 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Spread-vs-volatility ratio gating (Sharpe-of-spread filter)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Calm-market-only MM (realized-vol regime gate)",
+    "hypothesis": "The right MM gate is not vol alone but the ratio of captured spread to mid volatility over the holding horizon; quote only when spread/vol (an information ratio of providing) clears a threshold.",
+    "signal": "ratio = width_w / (realized_vol * sqrt(H)) per market window from the fill tape.",
+    "rule": "Enable quoting only when spread/vol ratio > r*; size proportional to the ratio. Calibrate r* on discovery, freeze for holdout. Placebo: random gating with same on-fraction.",
+    "params": {"r_star": "[0.5,1.0,1.5]", "vol_window_min": "[60]", "H_min": "[30]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Inventory-aware terminal-mark hedging via opposite-token (delta-neutral LP)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Inventory-managed skew quoting (Avellaneda-Stoikov style)",
+    "hypothesis": "In binary markets YES+NO=1, so accumulated YES inventory can be neutralized by buying NO; an LP that hedges residual inventory into the complementary token at fair cost earns spread/reward with bounded resolution risk.",
+    "signal": "signed inventory q_t; complement price = 1 - mid; cost to flatten = q_t*(complement_price + fee).",
+    "rule": "After each session, flatten residual inventory by transacting the complement token rather than marking to resolution; net PnL = spread + reward - flatten cost - fees. Compare hedged vs hold-to-resolution inventory risk. Placebo: zero reward and zero spread.",
+    "params": {"flatten_freq": "[eod,hourly]", "max_residual_usdc": "[100,500]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won", "resolved_ts"], "min_independent_N": "30 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Smart-money-led MM withdrawal (front-run informed entry by pulling quotes)",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Counterparty-toxicity-scaled spread (smart-wallet gate)",
+    "hypothesis": "When historically smart wallets begin accumulating one side, an LP should pull quotes on that side BEFORE the price moves, avoiding being the liquidity that the smart money runs over.",
+    "signal": "smart-cohort net flow over trailing window (requires wallet labels); on the tape-only approximation, use dollar-weighted minus count-weighted net flow as a smart-money proxy.",
+    "rule": "Withdraw the quote on the side smart money is accumulating; keep quoting the other side. Approx version uses dollar/count divergence (on-hand); full version uses labeled smart wallets (not on-hand). Placebo: shuffle smart-flow sign.",
+    "params": {"smart_window_min": "[60,240]", "withdraw_threshold": "[0.6,0.8]", "mode": "wallet-label|dollar-count-proxy"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true},
+      {"name": "polymarket_trades_with_wallet", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "taker_wallet"], "min_independent_N": "40 markets", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Reward-farm portfolio with adverse-selection budget cap",
+    "class": "market-making",
+    "template_or_variant": "variant",
+    "of_template": "Reward-share crowding-aware market selection",
+    "hypothesis": "Treating LP farming as a portfolio, allocate reward-farming capital to maximize aggregate reward yield subject to a cap on total expected adverse-selection cost, diversifying toxicity across uncorrelated races.",
+    "signal": "per-market expected reward yield and expected adverse cost; cross-market toxicity correlation (e.g., same primary night => correlated bursts).",
+    "rule": "Solve a constrained allocation: max sum(reward_yield_i * w_i) s.t. sum(adverse_i * w_i) <= budget and cluster-diversification on race correlation. Rebalance per epoch on trailing estimates. Placebo: ignore adverse budget (should blow up net of toxicity).",
+    "params": {"adverse_budget": "[0.5,1.0]", "max_weight_per_market": "[0.2]", "cluster_by": "primary-night|state|cycle"},
+    "data_sources": [
+      {"name": "polymarket_reward_emissions", "granularity": "daily", "fields": ["market", "epoch", "reward_emission_usdc", "in_band_liquidity_total"], "min_independent_N": "50 markets", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "resolved_ts"], "min_independent_N": "50 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

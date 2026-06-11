@@ -1,0 +1,388 @@
+[
+  {
+    "name": "wallet_pnl_rank_copy_core",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A minority of Polymarket wallets have persistent skill (informed flow). Wallets ranked by realized PnL on a discovery window keep outperforming out-of-sample, so copying their fresh entries with lag earns positive EV net of taker fees on the markets they touch.",
+    "signal": "For each maker/taker wallet w, realized_pnl_w = sum over resolved fills f of side_sign(f)*shares(f)*(outcome_won(f)-price(f)) - fee_usd(f), computed ONLY on the discovery half of races; rank wallets by realized_pnl_w (and by per-$ ROI) and tag top-decile 'smart'. Live signal s_t = net smart-wallet direction (sum of side_sign*size_usdc of smart wallets) on token in the last lag window.",
+    "rule": "Split races into discovery vs holdout by race_id hash. On discovery races estimate smart-wallet set S (top decile by realized_pnl, min K resolved fills). On holdout/forward races: when cumulative smart-wallet net flow on a token over trailing window W crosses +threshold, BUY that outcome at next available fill price after lag L (skip if mid moved > slip_cap); exit at resolution. Size = fixed fraction f of bankroll per signal, cap one position per race. Fee-adjust entry with fee_usd_taker model.",
+    "params": {"rank_window": "discovery-half", "min_resolved_fills_K": "[10,25,50]", "smart_quantile": "[0.90,0.95,0.99]", "trailing_W": "[6h,24h,72h]", "lag_L": "[10min,1h,6h,1d]", "follow_fraction_f": "[0.005,0.01,0.02]", "slip_cap": "[0.01,0.02]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "condition_id", "token_id", "side", "price", "shares", "usdc", "block_ts", "fee_usd", "outcome_won"], "min_independent_N": "150 races", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_id", "price", "outcome_won", "as_of"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "wallet_pnl_rank_copy_roi_weighted",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Ranking by per-dollar ROI rather than raw PnL removes the 'big bankroll looks skilled' confound and isolates genuine edge.",
+    "signal": "roi_w = realized_pnl_w / total_notional_w on discovery half; smart set = top-decile roi_w with total_notional_w above a floor to avoid lucky tiny wallets.",
+    "rule": "Same as core but smart-set selection uses ROI with notional floor; live copy identical.",
+    "params": {"notional_floor_usd": "[1000,5000,20000]", "smart_quantile": "[0.90,0.95]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "price", "shares", "usdc", "block_ts", "outcome_won", "fee_usd"], "min_independent_N": "150 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "wallet_pnl_persistence_splitsample",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Skill is only tradeable if it PERSISTS: wallets that win in period A keep winning in period B. Strict two-fold persistence filter should beat single-period ranking by removing one-cycle flukes.",
+    "signal": "Persistence score = corr(rank_pnl in cycle-A races, rank_pnl in cycle-B races) per wallet; keep only wallets in top decile in BOTH folds (intersection set).",
+    "rule": "Build smart set as intersection of top-decile wallets across two disjoint time folds; copy live as in core. If intersection too small (<N_min wallets) abstain (records as no-trade, counts toward null).",
+    "params": {"folds": "[2024H1/2024H2, primaries/general]", "intersection_quantile": "[0.80,0.90]", "N_min_wallets": "[5,15]", "lag_L": "[6h,1d]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "price", "shares", "block_ts", "outcome_won", "fee_usd"], "min_independent_N": "200 races (need 2 folds)", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "wallet_wash_filtered_smartset",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Self-trading / wash volume inflates apparent PnL and copy-fill liquidity. Filtering wash wallets before ranking yields a cleaner, more replicable smart set.",
+    "signal": "wash_flag_w = high share of round-trip fills with same counterparty cluster, or buy+sell of same token within delta_t at near-equal size; drop flagged wallets from ranking and from flow aggregation.",
+    "rule": "Pre-filter wallets with wash_flag>tau; then run core rank+copy. Compare net-of-fee EV vs unfiltered core to quantify wash contamination.",
+    "params": {"wash_delta_t": "[1min,10min]", "wash_size_tol": "[0.05,0.10]", "tau": "[0.2,0.4]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts", "tx", "outcome_won"], "min_independent_N": "150 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "veteran_vs_newwallet_edge",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Wallet age/history conditions information content: veteran wallets (long track record, many resolved markets) trade on edge; brand-new wallets are noise or retail FOMO. Following veterans and fading fresh wallets should both add EV.",
+    "signal": "wallet_age = block_ts(first_fill) lookback; experience = count distinct resolved markets before t. veteran = age>A and experience>E; newbie = first appearance within window. flow_veteran_t and flow_newbie_t = signed net size_usdc by each cohort on token over trailing W.",
+    "rule": "BUY in direction of net veteran flow when it exceeds threshold; optionally take opposite of strong net newbie flow as a confirming filter (trade only when veteran and newbie disagree, veteran wins). Lag L, fee-adjusted entry, hold to resolution.",
+    "params": {"age_A": "[30d,90d,180d]", "experience_E": "[5,20,50]", "newbie_window": "[7d,30d]", "trailing_W": "[24h,72h]", "lag_L": "[1h,6h]", "mode": "[veteran_only, veteran_vs_newbie_disagree]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "block_ts", "condition_id", "side", "size_usdc", "outcome_won"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "fade_fresh_wallet_fomo",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "veteran_vs_newwallet_edge",
+    "hypothesis": "Bursts of first-ever-trade wallets piling into one outcome near a price extreme mark retail capitulation/FOMO tops; fading them mean-reverts.",
+    "signal": "newbie_burst_t = count of wallets making their first-ever fill on token within window W, all same side; combine with price in extreme band.",
+    "rule": "When newbie_burst > B and price in [0.85,0.97] or [0.03,0.15] on the crowded side, SELL the crowded outcome (BUY the complement) at next fill after lag; exit at reversion target r or resolution.",
+    "params": {"W": "[6h,24h]", "burst_B": "[10,25,50]", "extreme_band": "[0.85-0.97,0.90-0.98]", "exit_r": "[0.03 revert, resolution]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "block_ts", "side", "price", "size_usdc", "outcome_won"], "min_independent_N": "150 races", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "whale_print_momentum",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A single very large taker print on a thin election book reveals private information and predicts the resolution-direction better than the prior price; entering alongside the whale (lagged, fee-aware) is +EV.",
+    "signal": "whale_print at trade f = size_usdc(f) above the qth percentile of token's fill-size distribution AND market-aggressive (taker side); direction = side_sign(f).",
+    "rule": "On detecting a whale print, BUY the whale's outcome at the first fill price >= lag L after the print (avoid same-tx fill leakage); skip if price already moved beyond move_cap toward whale dir. Hold to resolution. One trade per whale event, dedupe within cooldown.",
+    "params": {"size_quantile_q": "[0.98,0.995,0.999]", "min_size_usdc": "[5000,25000,100000]", "lag_L": "[1min,10min,1h]", "move_cap": "[0.02,0.05]", "cooldown": "[6h,24h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "outcome", "fee_usd_taker", "outcome_won", "tx", "tokenId"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "whale_print_fade_thin",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "whale_print_momentum",
+    "hypothesis": "On the thinnest books a large print is liquidity-demanding impact, not information, and over-shoots; fading the whale's impact mean-reverts within hours.",
+    "signal": "whale print as above PLUS thin-book proxy (low trailing fill count / low cumulative volume in prior 24h); price_impact = post-print mid minus pre-print mid.",
+    "rule": "After a whale print on a thin token, SELL into the whale's direction (fade) at lag L if price_impact > impact_min; target reversion of fraction phi of impact or time-stop T.",
+    "params": {"size_quantile_q": "[0.99,0.999]", "thin_vol_pct": "[0.2,0.4]", "impact_min": "[0.03,0.06]", "phi": "[0.5,0.75]", "time_stop_T": "[6h,24h]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "outcome", "fee_usd_taker", "outcome_won", "tx"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "whale_size_horizon_grid",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "whale_print_momentum",
+    "hypothesis": "The informativeness of a whale print depends jointly on absolute size and time-to-resolution; large prints far from settlement carry more private info than late-stage repositioning.",
+    "signal": "whale print bucketed by (size_usdc bucket) x (days_to_resolution bucket = (resolved_ts - block_ts)/86400).",
+    "rule": "Follow whale direction only in cells where discovery-half hit-rate beats price-implied baseline by margin m (BH-corrected); apply learned cell-mask on holdout. Lag + fee model identical to parent.",
+    "params": {"size_buckets": "[<5k,5-25k,25-100k,>100k]", "dte_buckets": "[<7d,7-30d,30-90d,>90d]", "margin_m": "[0.03,0.05]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "resolved_ts", "outcome_won", "fee_usd_taker"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "aggressive_taker_imbalance_flow",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Net aggressive taker flow (informed traders cross the spread) leads price toward the resolution outcome; persistent buy-side aggression predicts YES winning beyond current price.",
+    "signal": "taker_imbalance_t = (sum size_usdc of aggressive BUY fills - aggressive SELL fills) / total size over trailing window W on the token; use side as aggressor proxy (taker fee present => taker leg).",
+    "rule": "When taker_imbalance crosses +tau and price has room (not already in extreme band), BUY the favored outcome at lag L net of fee; exit at resolution or when imbalance reverts below 0. Position size proportional to |imbalance| capped at f.",
+    "params": {"trailing_W": "[6h,24h,72h]", "tau": "[0.2,0.35,0.5]", "extreme_skip_band": "[0.92-1.0,0-0.08]", "lag_L": "[10min,1h,6h]", "f": "[0.01,0.02]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome", "outcome_won", "tokenId"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "taker_imbalance_acceleration",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "aggressive_taker_imbalance_flow",
+    "hypothesis": "The CHANGE in taker imbalance (flow acceleration) is more informative than its level, catching the inflection when smart money starts moving before price fully adjusts.",
+    "signal": "d_imbalance_t = taker_imbalance over short window minus over long window (flow acceleration).",
+    "rule": "Trade in sign of d_imbalance when |d_imbalance| > tau and level imbalance not yet extreme; lag + fee identical to parent.",
+    "params": {"short_W": "[1h,6h]", "long_W": "[24h,72h]", "tau": "[0.15,0.3]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "smart_money_concentration_conviction",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "When a wallet allocates an unusually large fraction of its own deployed capital to one outcome (high conviction), that high-conviction smart-money bet is more informative than its diffuse trades.",
+    "signal": "conviction_w,token = size_usdc(w on token) / total_active_notional_w; aggregate smart-wallet conviction-weighted net direction on token.",
+    "rule": "BUY direction of conviction-weighted smart flow when aggregate conviction signal > tau; weight each wallet's vote by its conviction and its discovery-half rank. Lag L, fee-adjusted, hold to resolution.",
+    "params": {"conviction_threshold": "[0.2,0.4,0.6]", "smart_quantile": "[0.90,0.95]", "lag_L": "[1h,6h]", "vote_weight": "[equal, rank, conviction*rank]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "token_id", "side", "size_usdc", "block_ts", "outcome_won"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "smart_consensus_breadth",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "smart_money_concentration_conviction",
+    "hypothesis": "Agreement breadth across many independent smart wallets (not one whale) is a stronger, less-manipulable signal than concentrated conviction.",
+    "signal": "breadth_t = (# distinct smart wallets net-long token - # net-short) / # smart wallets active on token over W.",
+    "rule": "Trade in sign of breadth when |breadth| > b and at least N_min distinct smart wallets active; lag + fee as parent.",
+    "params": {"b": "[0.4,0.6,0.8]", "N_min": "[5,10,20]", "W": "[24h,72h]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "token_id", "side", "block_ts", "outcome_won"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "follow_flow_into_thin_book",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Smart money deliberately accumulates in THIN, low-attention markets (down-ballot/primaries) where edge is largest and impact slow; following their early flow there beats following them in liquid headline markets.",
+    "signal": "book_thinness = inverse of trailing 24h cumulative size_usdc on token; smart_net_flow as in core. Interaction signal = smart_net_flow * thinness.",
+    "rule": "Restrict universe to bottom-tertile-liquidity tokens; when smart net flow crosses +tau, BUY at lag L with conservative slip cap and partial-fill assumption (cap order size to fraction of trailing volume). Hold to resolution.",
+    "params": {"liquidity_tertile": "bottom", "tau": "[0.2,0.4]", "lag_L": "[6h,1d]", "order_vs_volume_cap": "[0.05,0.10]", "slip_cap": "[0.02,0.04]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "token_id", "side", "size_usdc", "block_ts", "outcome_won"], "min_independent_N": "200 down-ballot races", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["tokenId", "size_usdc", "block_ts", "price"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "follow_flow_thin_book_downballot_only",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "follow_flow_into_thin_book",
+    "hypothesis": "The thin-book edge is concentrated in down-ballot/primary races (race_type/state populated) where retail attention is lowest; restricting to these maximizes signal-to-noise.",
+    "signal": "Same flow*thinness signal but universe filtered to race_type in {primary, down-ballot, senate, house, governor} via oc_series state/race_type.",
+    "rule": "Identical to parent on the down-ballot-only universe; compare EV to headline-only universe as a placebo contrast.",
+    "params": {"race_type_filter": "[primary,house,senate,governor]", "lag_L": "[6h,1d]", "tau": "[0.3,0.5]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "size_usdc", "block_ts", "price", "outcome_won", "side"], "min_independent_N": "150 down-ballot races", "on_hand": true},
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts"], "min_independent_N": "150 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "tx_cluster_coordinated_buying",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Without wallet labels, bursts of distinct transactions hitting the same outcome in a tight time cluster proxy coordinated informed accumulation; this tx-clustering signal predicts resolution direction. (Uses on-hand fills only, no wallet IDs.)",
+    "signal": "cluster_score_t = number of distinct tx on token same side within rolling window W, size-weighted; direction = dominant side. Pure trade-tape proxy for smart-money flow.",
+    "rule": "When cluster_score > C and same-side notional > V on a token, BUY that outcome at lag L net of fee; exit at resolution. One position per cluster, cooldown between re-entries.",
+    "params": {"W": "[1h,6h,24h]", "cluster_C": "[20,50,100]", "notional_V": "[5000,25000]", "lag_L": "[10min,1h]", "cooldown": "[12h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "tx", "tokenId", "side", "size_usdc", "price", "outcome_won", "fee_usd_taker"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "tx_cluster_pre_resolution_spike",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "tx_cluster_coordinated_buying",
+    "hypothesis": "Coordinated tx clusters in the final days before resolution reflect last-minute informed positioning (e.g., insiders/poll-watchers) and are sharper than early-cycle clusters.",
+    "signal": "cluster_score restricted to days_to_resolution < D using pre_resolution flag and resolved_ts.",
+    "rule": "Same as parent but only fire when (resolved_ts - block_ts)/86400 < D; compare late vs early clusters as a built-in mechanism check.",
+    "params": {"D": "[3,7,14]", "cluster_C": "[20,50]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "tx", "tokenId", "side", "size_usdc", "resolved_ts", "pre_resolution", "outcome_won"], "min_independent_N": "120 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "copytrade_lag_decay_curve",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Copy-trade edge decays with execution lag; mapping EV vs lag (10min..1d) finds the longest lag still net-of-fee positive, which determines real-world feasibility.",
+    "signal": "Same smart-wallet net-flow trigger; sweep entry execution lag L as the primary axis.",
+    "rule": "For each L in grid, enter at first available price L after trigger; record EV(L). Strategy is 'viable' only if EV stays positive at L>=1h (realistic latency). Built-in feasibility gate.",
+    "params": {"lag_L": "[10min,30min,1h,3h,6h,1d]", "smart_quantile": "[0.95]", "trailing_W": "[24h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts", "outcome_won", "fee_usd"], "min_independent_N": "150 races", "on_hand": false},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "tokenId"], "min_independent_N": "150 races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "copytrade_followsize_grid",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Follow-size relative to book depth governs realized slippage and thus whether paper edge survives; small proportional follows preserve EV, large ones eat it.",
+    "signal": "Same trigger; vary follow notional as fraction of trailing token volume, applying a depth-based slippage model.",
+    "rule": "Enter with order size = g * trailing_24h_volume; apply linear+sqrt impact slippage; record EV(g). Viability requires positive EV at deployable g.",
+    "params": {"g": "[0.01,0.02,0.05,0.10]", "impact_model": "[linear,sqrt]", "lag_L": "[1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "tokenId"], "min_independent_N": "150 races", "on_hand": true},
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "block_ts", "outcome_won"], "min_independent_N": "150 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "early_accumulator_smart_money",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Wallets that consistently enter a market EARLY (low cumulative volume, far from resolution) and end up correct are 'first-mover' informed traders; their early entries in NEW markets predict outcomes.",
+    "signal": "earliness_w = mean percentile of cumulative-market-volume at w's entry time across resolved markets; firstmover set = low-earliness wallets with high hit-rate on discovery half. Live signal = firstmover net entry direction in young markets.",
+    "rule": "In markets younger than age_max / below volume_floor, BUY direction of firstmover-set net flow at lag L; hold to resolution. Filters out late momentum-chasers.",
+    "params": {"earliness_quantile": "[0.1,0.25]", "min_hit_rate": "[0.55,0.6]", "market_age_max": "[14d,30d]", "lag_L": "[6h,1d]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "token_id", "block_ts", "side", "size_usdc", "outcome_won"], "min_independent_N": "200 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "maker_vs_taker_informedness",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Persistently profitable TAKERS (who pay to cross the spread) are more likely information-motivated than makers (who earn the spread); ranking by taker-only PnL isolates the most informed flow.",
+    "signal": "taker_pnl_w = realized PnL on fills where w is the aggressor (taker leg, fee_usd>0). Rank wallets by taker_pnl on discovery half; smart-taker set.",
+    "rule": "Copy net flow of smart-taker set only; ignore their maker fills. Lag + fee as core. Contrast against maker-ranked set as a within-strategy control.",
+    "params": {"smart_quantile": "[0.95,0.99]", "min_taker_fills": "[10,30]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "price", "shares", "fee_usd", "block_ts", "outcome_won"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "smart_money_xvenue_lead",
+    "class": "smart-money",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket on-chain smart-money flow leads the price on OTHER venues (Kalshi/Manifold) because crypto-native informed capital concentrates there; trade the lagging venue when smart flow moves Polymarket first.",
+    "signal": "smart_flow_polymarket_t (net direction) AND xvenue price gap = price_other - price_polymarket on paired markets; signal fires when smart flow pushes Polymarket and the other venue has not yet repriced.",
+    "rule": "When smart-flow direction agrees with sign(polymarket - other_venue) gap > delta, take the favored side on the LAGGING venue at lag L; exit at resolution or gap closure. Cross-venue execution feasibility flagged.",
+    "params": {"gap_delta": "[0.02,0.04]", "smart_tau": "[0.3]", "lag_L": "[1h,6h]", "exit": "[gap_close,resolution]"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["price_polymarket", "price_other", "race_id", "as_of", "outcome_won"], "min_independent_N": "100 paired races", "on_hand": true},
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts"], "min_independent_N": "100 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "smart_money_drawdown_aware_sizing",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "Even genuinely skilled wallets have hot/cold streaks; sizing copies by the smart-set's recent rolling PnL (de-weight after a cold streak) improves risk-adjusted EV without look-ahead.",
+    "signal": "recent_perf_S = trailing realized PnL of the smart set over last M resolved markets (causal); size multiplier = clip(recent_perf_S scaled).",
+    "rule": "Core copy trigger, but per-trade size scales with the smart set's causal trailing performance; cut size after cold streaks, restore after recovery. No future info used.",
+    "params": {"M": "[10,25]", "size_clip": "[0.25x-1.5x]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts", "outcome_won", "fee_usd"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "counterparty_of_dumb_money",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "veteran_vs_newwallet_edge",
+    "hypothesis": "Wallets that are persistently the WINNING counterparty to losing retail flow (i.e., they sell to FOMO buyers and buy from panic sellers) embody the market-maker-style edge; mirroring their net inventory direction is +EV.",
+    "signal": "counterparty_pnl_w from tx-level matched maker/taker pairs; identify wallets repeatedly profiting against high-newbie-flow counterparties. Live signal = their net inventory direction.",
+    "rule": "Copy net inventory direction of the dumb-money-counterparty set at lag L; hold to resolution. Requires tx-level maker/taker matching.",
+    "params": {"smart_quantile": "[0.9,0.95]", "min_matched_fills": "[20]", "lag_L": "[1h,6h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "price", "shares", "block_ts", "outcome_won"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "whale_repeat_signature_tracking",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "whale_print_momentum",
+    "hypothesis": "Specific whale wallets that printed correctly in past resolved markets are the ones worth following; tracking each whale's individual hit-rate (not just 'a big print') concentrates the signal.",
+    "signal": "per-whale hit_rate on discovery half; live trigger only on prints from whales with hit_rate>h and >=n prior resolved prints.",
+    "rule": "Follow a large print only if it originates from a tracked high-hit-rate whale; lag + fee as parent. Falls back to no-trade if whale untracked.",
+    "params": {"h": "[0.6,0.7]", "n_prior": "[3,8]", "size_quantile_q": "[0.99]", "lag_L": "[10min,1h]"},
+    "data_sources": [
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "size_usdc", "side", "price", "block_ts", "outcome_won", "fee_usd"], "min_independent_N": "180 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "smart_money_disagreement_with_price",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "aggressive_taker_imbalance_flow",
+    "hypothesis": "The strongest informed signal is when smart aggressive flow DISAGREES with the current consensus price (flow says favorite is wrong); these contrarian-smart-flow moments precede repricings.",
+    "signal": "disagreement_t = sign(smart taker imbalance) opposite to sign(price - 0.5) with magnitude above tau; i.e., smart money buying the underdog.",
+    "rule": "When smart aggressive flow pushes against the favorite beyond tau and price has not yet moved, BUY the smart-favored (underdog) outcome at lag L; hold to resolution. Size scaled by disagreement magnitude.",
+    "params": {"tau": "[0.25,0.4]", "underdog_band": "[price<0.45]", "lag_L": "[1h,6h]", "trailing_W": "[24h,72h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won", "tokenId"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts"], "min_independent_N": "120 races", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "smart_money_ensemble_meta",
+    "class": "smart-money",
+    "template_or_variant": "variant",
+    "of_template": "wallet_pnl_rank_copy_core",
+    "hypothesis": "No single smart-money definition is robust; an ensemble that only trades when multiple independent smart-money signals (PnL-rank flow, whale print, tx-cluster, taker imbalance) AGREE should have higher precision and survive multiple-testing correction.",
+    "signal": "agreement_count_t = number of independent smart-money sub-signals (rank-flow, whale, tx-cluster, taker-imbalance) pointing the same direction on a token.",
+    "rule": "BUY favored direction only when agreement_count >= A; size proportional to agreement. Sub-signals computed causally; lag + fee per sub-signal. Designed for BH-corrected holdout.",
+    "params": {"A": "[2,3,4]", "lag_L": "[1h,6h]", "combine": "[unanimous,majority]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "tx", "tokenId", "fee_usd_taker", "outcome_won"], "min_independent_N": "120 races", "on_hand": true},
+      {"name": "dune_wallets", "granularity": "trade", "fields": ["maker", "taker", "side", "size_usdc", "block_ts", "outcome_won"], "min_independent_N": "120 races", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  }
+]

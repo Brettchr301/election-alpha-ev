@@ -1,0 +1,363 @@
+[
+  {
+    "name": "Near-certain settlement carry, annualized (taker-fee net)",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A YES contract trading below 1.0 on a market whose outcome is already effectively resolved (favorite locked, awaiting oracle settlement) is a near-risk-free zero-coupon bond. The gap (1 - price) is a carry yield that the impatient/illiquid-constrained sellers leave on the table; annualizing across the days-to-settlement reveals when the carry exceeds fee+capital cost.",
+    "signal": "carry_yield = (1 - price_YES) ; days_to_settle = settle_ts - now ; ann_carry = (1/price_YES)^(365/days_to_settle) - 1 ; settled_certainty proxy = max daily price over trailing 7d AND consensus_spread (features_v2) near 0.",
+    "rule": "Enter LONG YES when price in [band_lo, band_hi] AND trailing-7d min price >= floor AND days_to_settle <= max_days AND ann_carry_net (after subtracting est taker fee and a haircut for residual reversal risk) >= hurdle. Hold to settlement (no intra-trade exit). Size proportional to ann_carry_net / variance-haircut, capped per-race. Skip if any trailing-7d drawdown > reversal_tol (kills 'false-certain' carry).",
+    "params": {"band_lo": "[0.90, 0.93, 0.95]", "band_hi": "[0.985, 0.99]", "max_days": "[3, 7, 14, 30]", "hurdle_ann": "[0.10, 0.25, 0.50]", "reversal_tol": "[0.02, 0.05]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "date", "price_yes", "settle_date", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Settlement carry — deep-favorite band [0.97,0.995] variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Near-certain settlement carry, annualized (taker-fee net)",
+    "hypothesis": "In the deepest-favorite band the per-trade win prob is highest but absolute carry is tiny; the question is whether the rare reversal (and fee drag) eats the thin yield. Isolates whether carry survives at the boundary where fees dominate.",
+    "signal": "Same carry_yield computation, restricted to price_YES in [0.97, 0.995].",
+    "rule": "LONG YES only when price in [0.97, 0.995] AND days_to_settle <= max_days; hold to settlement; size inversely to (1-price) so notional carry per slot is normalized; abort on any trailing-3d drop > 0.01.",
+    "params": {"band": "[0.97, 0.995]", "max_days": "[3, 7, 14]", "fee_model": "[taker_only, taker+slippage]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "settle_date", "outcome_won"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Settlement carry — mid-favorite band [0.80,0.90] variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Near-certain settlement carry, annualized (taker-fee net)",
+    "hypothesis": "Lower band carries more yield but real reversal risk; tests whether the carry premium is just compensation for genuine resolution uncertainty (efficient) or an overpaid risk premium (alpha). This is the band most likely to be a placebo trap.",
+    "signal": "carry_yield over price_YES in [0.80, 0.90], with realized reversal rate measured on discovery split.",
+    "rule": "LONG YES when price in [0.80, 0.90] AND ann_carry_net >= hurdle AND days_to_settle <= max_days; hold to settlement; require empirical realized win-rate on discovery split to exceed price by margin before promoting band.",
+    "params": {"band": "[0.80, 0.90]", "max_days": "[7, 14, 30]", "hurdle_ann": "[0.30, 0.60]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "settle_date", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Trade-level settlement carry with realized fill cost (on-chain)",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Near-certain settlement carry, annualized (taker-fee net)",
+    "hypothesis": "Daily-panel carry ignores the actual taker fee and slippage paid to acquire the position. Using fill-level Polymarket data with the true fee_usd_taker and size_usdc, we can measure whether the carry is net-positive at realistic execution rather than at idealized mid.",
+    "signal": "Per fill: net_carry = (outcome_won - price_fill)*size_usdc - fee_usd_taker ; aggregate to per-market realized carry; annualize by holding period block_ts -> settlement.",
+    "rule": "Replay only BUY-YES taker fills in the favorite band [band_lo,band_hi]; compute realized net carry to settlement; a strategy 'fires' if it would have replicated those buys; sizing = fraction of available depth at fill price. Cluster-robust by election cycle.",
+    "params": {"band_lo": "[0.90, 0.95]", "band_hi": "[0.99]", "max_days": "[7, 30]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "80 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Days-to-resolution implied-vol term structure slope",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Treating a binary as a Bernoulli, realized daily price variance should compress as resolution approaches (information arrives and price pins to {0,1}). Markets that price 'implied vol' (via observed daily price-change dispersion) inconsistently with days-to-resolution mean the term structure is mispriced; fade the steep/flat anomaly.",
+    "signal": "For each market build implied_daily_var = (price*(1-price)) and realized_var = rolling var of daily price changes over trailing w days. term_slope = regress realized_var on days_to_resolution (per cohort). residual = realized_var - fitted(days_to_resolution).",
+    "rule": "When a market's realized_var residual is in the top decile (vol too high for its days-to-resolution) AND price is in a stable band, SELL volatility synthetically by taking the carry side (long favorite / short longshot) sized to residual magnitude; exit when residual mean-reverts or at settlement. Discovery split fits the term-structure curve; holdout tests it.",
+    "params": {"vol_window_w": "[5, 10, 20]", "residual_decile": "[top10, top20]", "cohort": "[by_office_type, by_cycle]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date"], "min_independent_N": "250 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d", "consensus_spread"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "IV term-structure slope — short tenor (<=14d) variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Days-to-resolution implied-vol term structure slope",
+    "hypothesis": "Vol-compression should be steepest in the final two weeks; the short-tenor segment is where term-structure mispricing is largest and where theta-style decay is most exploitable.",
+    "signal": "Same realized_var residual, restricted to markets with days_to_resolution <= 14.",
+    "rule": "Within <=14d tenor bucket, take carry side when realized_var residual top-decile and price stable; hold to settlement.",
+    "params": {"tenor_max_days": "[14]", "sub_buckets": "[1-3d, 4-7d, 8-14d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "IV term-structure slope — long tenor (>=60d) variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Days-to-resolution implied-vol term structure slope",
+    "hypothesis": "Far from resolution, price diffuses freely and term structure is near-flat; mispricing here likely reflects genuine uncertainty, not inefficiency. Acts as a within-strategy placebo segment for the short-tenor variant.",
+    "signal": "realized_var residual restricted to days_to_resolution >= 60.",
+    "rule": "Same rule on long-tenor bucket; expected to fail — used to confirm any short-tenor edge is term-structure-specific and not a universal artifact.",
+    "params": {"tenor_min_days": "[60, 90]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date"], "min_independent_N": "150 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Same-race calendar spread across resolution horizons",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The same underlying outcome is often listed as multiple markets with different resolution dates (e.g., 'wins primary' vs 'wins nomination by date X' vs 'wins general'). Logically-nested outcomes must obey P(near) >= P(far) when one implies the other; a calendar-spread dislocation between the two legs is a near-arbitrage carry that decays as the nearer leg resolves.",
+    "signal": "For a nested pair (near-horizon leg N implies far-horizon leg F, or vice versa), spread = price_N - price_F adjusted for the implication direction. Flag when spread violates the monotone bound by > threshold net of both legs' fees.",
+    "rule": "When implication says price_N <= price_F but observed price_N > price_F + fees+buffer, SELL N / BUY F (or the legal arb direction); hold until the near leg resolves, capturing convergence carry. Size by spread magnitude / leg liquidity. Requires both legs to share the SAME race id and a verified logical implication map.",
+    "params": {"buffer": "[0.01, 0.02, 0.03]", "implication": "[strict_nest, soft_corr>0.9]", "min_leg_liquidity": "[low, med]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "race_id", "price_yes", "settle_date", "outcome_won"], "min_independent_N": "40 nested pairs", "on_hand": true},
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["paired_market_ids", "price_a", "price_b"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Calendar spread — primary vs general nested legs variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Same-race calendar spread across resolution horizons",
+    "hypothesis": "P(win general) <= P(win primary) for the same candidate; the product P(win primary)*P(win general|primary) consistency across the two-horizon legs is frequently stale because the general leg updates slower. Captures roll convergence as primary resolves.",
+    "signal": "ratio = price_general / price_primary ; flag when ratio implies P(general|primary won) > 1 or < calibrated floor.",
+    "rule": "When ratio > 1 (logical violation) SELL general / BUY primary; when primary resolves YES, general leg must re-anchor — capture the convergence. Hold across the primary settlement date.",
+    "params": {"violation_buffer": "[0.0, 0.02]", "office": "[pres_primary, senate_primary]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_id", "price_yes", "settle_date", "outcome_won"], "min_independent_N": "30 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Calendar spread — monthly 'by date X' ladder roll variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Same-race calendar spread across resolution horizons",
+    "hypothesis": "'X happens by Jan / by Feb / by Mar' ladders must be monotone increasing in date; a kink in the ladder is a calendar-spread carry. As each rung's date passes, price rolls down the ladder predictably.",
+    "signal": "ladder = [price_by_d1 <= price_by_d2 <= ... <= price_by_dk]; kink_violation = any price_by_di > price_by_d(i+1).",
+    "rule": "On any kink, BUY the cheaper later rung / SELL the dearer earlier rung; hold until the earlier rung's date passes (roll-down realizes). Size by kink magnitude.",
+    "params": {"ladder_len": "[3, 4, 5]", "min_kink": "[0.015, 0.03]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_id", "market_id", "price_yes", "settle_date"], "min_independent_N": "25 ladders", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Roll-down harvest along the time-to-resolution curve",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "If favorite prices systematically rise (toward 1.0) as resolution nears holding outcome fixed — a 'roll-down' — then entering favorites at a fixed days-to-resolution and exiting at a nearer point captures the deterministic component of convergence without holding all the way to settlement, reducing tail exposure.",
+    "signal": "roll = E[price(t-k) - price(t) | outcome eventually YES, price(t) in band], estimated per days-to-resolution bucket on discovery split. Enter when current days-to-resolution maps to a positive expected roll.",
+    "rule": "BUY YES favorites at days_to_resolution == enter_dtr, EXIT at days_to_resolution == exit_dtr (exit_dtr < enter_dtr), never holding to settlement. Captures roll-down minus fees twice. Size by fitted roll / dispersion. Holdout must reproduce the roll curve sign.",
+    "params": {"enter_dtr": "[30, 21, 14]", "exit_dtr": "[7, 3, 1]", "band": "[0.85, 0.95]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_7d", "drift_30d"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Roll-down harvest — intraday fill-level realized roll variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Roll-down harvest along the time-to-resolution curve",
+    "hypothesis": "Daily-close roll estimates miss execution timing. Using trade-level fills, measure whether the roll-down is still positive when you must cross the spread to enter at enter_dtr and exit at exit_dtr at realized fill prices and fees.",
+    "signal": "realized_roll = (exit_fill_price - entry_fill_price)*size - 2*fee_usd_taker over the enter_dtr->exit_dtr window.",
+    "rule": "Replay BUY at first available taker fill on/after enter_dtr, SELL at first taker fill on/after exit_dtr; net of both fees; aggregate per market, cluster by cycle.",
+    "params": {"enter_dtr": "[21, 14]", "exit_dtr": "[7, 3]", "band": "[0.88, 0.96]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "70 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Theta-decay capture on stale-favorite carry",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Binary 'theta' is the deterministic pull toward the eventual {0,1} as days-to-resolution shrinks. For a stable favorite, time decay should monotonically lift the YES price; the daily theta = expected daily price gain conditional on no news. Markets where price is flat despite shrinking days-to-resolution leave theta uncollected.",
+    "signal": "theta_t = (1 - price_t) / days_to_resolution_t (expected linear pull-to-par per day for a near-certain leg). uncollected_theta = theta_t - realized trailing-3d daily gain.",
+    "rule": "BUY YES when price in favorite band AND uncollected_theta > hurdle AND consensus_spread small (no live uncertainty); hold while theta remains positive and stable, exit if a news jump resets the surface (realized daily move > k*theta) or at settlement. Size by uncollected_theta.",
+    "params": {"band": "[0.88, 0.98]", "hurdle": "[0.002, 0.005, 0.01]", "news_k": "[3, 5]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Theta-decay capture — news-jump-gated variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Theta-decay capture on stale-favorite carry",
+    "hypothesis": "Theta carry is only safe when no information is flowing; an explicit news/volatility gate (require trailing realized vol below percentile) should separate clean theta from positions that get run over by surprises.",
+    "signal": "Same uncollected_theta, gated by trailing-10d realized price-vol < p25 of cohort.",
+    "rule": "Only take theta positions when realized vol is in the bottom quartile of the cohort; otherwise stand aside. Tests whether the vol gate is what makes (or breaks) theta carry.",
+    "params": {"vol_pctile_gate": "[p25, p40]", "band": "[0.90, 0.98]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "180 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Boundary-distortion carry at the 0/1 reflecting barrier",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Near price=1 the contract behaves like a bond pinned at a reflecting barrier; bid-side liquidity and rounding cause the price to sit a few cents below par even when settlement is mechanical. The boundary distortion (par minus best achievable price) is a structural carry distinct from probability-weighting bias — it is microstructure pinning.",
+    "signal": "boundary_gap = 1 - best_ask_YES for markets where outcome is effectively determined (trailing-14d min price >= 0.97) and days_to_settle small; compare to par.",
+    "rule": "BUY YES at best ask whenever boundary_gap > fee+buffer AND determinacy filter passes; hold to mechanical settlement. The edge is purchasing certain par below par. Size by boundary_gap net of fee and by available ask depth.",
+    "params": {"determinacy_floor": "[0.96, 0.97, 0.98]", "max_days": "[1, 3, 7]", "buffer": "[0.003, 0.007]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "120 markets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "60 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Boundary-distortion carry — NO-side at the 0 barrier variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Boundary-distortion carry at the 0/1 reflecting barrier",
+    "hypothesis": "Symmetric distortion exists at the 0 barrier: doomed longshots trade a few cents above 0 even when effectively lost. Buying NO (shorting the longshot) near the lower barrier harvests the same pinning carry from the opposite side, and may be cheaper in fee terms.",
+    "signal": "boundary_gap_low = best_bid_YES (i.e., residual price of a near-dead outcome) for markets with trailing-14d max price <= 0.04.",
+    "rule": "BUY NO (sell YES) whenever residual YES price > fee+buffer AND trailing-14d max <= ceiling; hold to settlement. Size by residual / depth.",
+    "params": {"determinacy_ceiling": "[0.02, 0.03, 0.04]", "max_days": "[1, 3, 7]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "120 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Multi-outcome sum-to-one term-structure carry (field normalization)",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "In a mutually-exclusive multi-candidate market the YES prices should sum to ~1 plus a vig; the overround (sum>1) is a structural carry harvestable by shorting the whole field proportionally, and it decays predictably as resolution nears and the field thins. This is a term-structure on the overround itself.",
+    "signal": "overround_t = sum_k price_YES_k - 1 ; track overround vs days_to_resolution; enter when overround > fee*n_legs + buffer.",
+    "rule": "SELL YES across all k legs in proportion to price (or equal-notional) to lock the overround; hold as overround compresses toward fee floor near resolution, then unwind or settle. Requires complete field coverage in one race. Cluster by race.",
+    "params": {"min_overround": "[0.03, 0.05, 0.08]", "n_legs_min": "[3, 5]", "weighting": "[equal, price_prop]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_id", "market_id", "price_yes", "settle_date", "outcome_won"], "min_independent_N": "30 multi-cand races", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Overround carry — fill-level fee-true variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Multi-outcome sum-to-one term-structure carry (field normalization)",
+    "hypothesis": "The overround edge is destroyed if shorting every leg costs n_legs taker fees plus slippage. Fill-level data lets us check whether the realized overround net of all-legs execution stays positive.",
+    "signal": "net_overround = (sum_k price_fill_k - 1) - sum_k fee_usd_taker_k/notional.",
+    "rule": "Replay short-the-field at realized taker fills across all legs; require net_overround>0 at entry; settle. Drop races where any leg lacks ask depth.",
+    "params": {"min_net_overround": "[0.01, 0.03]", "n_legs_min": "[3, 4]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "race_id", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "20 races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Convergence-speed carry timing (half-life of pull-to-par)",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Favorites converge to par at a measurable half-life that depends on office type and competitiveness. Entering when the fitted convergence half-life is short relative to days-to-resolution maximizes annualized carry per unit of holding-period risk; entering when half-life is long means you carry resolution risk for little roll.",
+    "signal": "Fit per-cohort price(t) = 1 - (1-price0)*exp(-lambda*elapsed) on discovery split; half_life = ln2/lambda. carry_efficiency = expected_roll / (price_std * holding_days).",
+    "rule": "Among band-qualified favorites, rank by carry_efficiency using cohort-fitted lambda; take the top quantile, hold to the fitted convergence point or settlement, size by carry_efficiency. Holdout uses frozen lambda from discovery (no refit) to avoid leakage.",
+    "params": {"cohort": "[office_type, competitiveness_tertile]", "top_quantile": "[0.2, 0.33]", "band": "[0.82, 0.95]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won", "office_type"], "min_independent_N": "250 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["drift_30d", "consensus_spread"], "min_independent_N": "250 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Le-2026 theta-surface implied term-structure carry",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "If the Le-2026 calibration theta matrix (calibration_theta.json) encodes a time-to-resolution-dependent fair-probability map, then market price minus theta-implied fair value, sliced by days-to-resolution, reveals where the market's term structure deviates from the calibrated surface — a carry/convergence signal anchored to an external surface rather than self-fitted.",
+    "signal": "theta_fair(price, days_to_resolution) from calibration_theta.json; surface_resid = price - theta_fair; track resid sign vs days-to-resolution buckets.",
+    "rule": "When surface_resid < -threshold (market below calibrated fair) in a favorite band, BUY YES and carry to resolution; when resid > +threshold for near-dead longshots, BUY NO. Hold to settlement. Only fires if calibration_theta.json is on disk; else strategy is inert (no fabricated data).",
+    "params": {"threshold": "[0.02, 0.04]", "dtr_bucket": "[0-7, 8-30, 31-90]"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["theta_fair", "days_to_resolution_grid", "price_grid"], "min_independent_N": "1 matrix x 200 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "200 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue convergence carry into shared settlement date",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Two venues listing the same outcome with the same resolution date must converge to the same {0,1} at settlement. A persistent price gap is not static arb (proven null) but a CONVERGENCE carry: hold the cheaper leg / short the dearer and capture the guaranteed mechanical convergence at the shared settlement, distinct from trying to predict which closes the gap first.",
+    "signal": "gap_t = price_venueA - price_venueB for paired markets with identical resolution; convergence_carry = gap_t carried to the common settlement (gap -> 0 mechanically).",
+    "rule": "When |gap| > fee_A+fee_B+buffer AND both legs share verified resolution date/criteria, LONG cheap leg + SHORT dear leg (delta-neutral on outcome), hold to common settlement so both legs pin to the same value, harvesting the gap minus carrying cost. NOT a directional bet and NOT a first-to-converge race.",
+    "params": {"buffer": "[0.01, 0.02, 0.03]", "venue_pair": "[poly_kalshi, poly_manifold]", "max_days": "[14, 45]"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["market_pair_id", "price_a", "price_b", "settle_date", "outcome_won"], "min_independent_N": "50 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue convergence carry — Kalshi intraday leg variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Cross-venue convergence carry into shared settlement date",
+    "hypothesis": "Kalshi candle data (intraday) lets us time entry into the convergence carry at favorable intraday gaps rather than daily close, potentially widening the captured gap; tests whether intraday entry timing improves the carry net of Kalshi maker/taker fees.",
+    "signal": "Same convergence_carry, with venueB = Kalshi intraday candle mid; enter on intraday gap-widening events.",
+    "rule": "Long cheap / short dear when intraday gap exceeds buffer; hold to shared settlement. Uses Kalshi candles (NOT on hand) — flag acquisition.",
+    "params": {"buffer": "[0.015, 0.025]", "intraday_trigger": "[gap_widen_5pct, gap_widen_10pct]"},
+    "data_sources": [
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "ts", "open", "close", "high", "low", "volume"], "min_independent_N": "40 pairs", "on_hand": false},
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["market_pair_id", "price_a", "settle_date", "outcome_won"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Settlement-lag carry timed to oracle dispute window",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "On UMA-settled markets there is a fixed dispute/liveness window between real-world outcome certainty and on-chain payout. During this window YES on a known-won outcome trades below 1.0 purely for the time-value-of-money plus dispute-tail. This is a clean, mechanical, dated carry whose tenor equals the liveness period.",
+    "signal": "Identify markets where real outcome is effectively known (trailing min price near par) but on-chain resolution pending; carry = 1 - price over the remaining liveness days; ann_carry over that fixed window.",
+    "rule": "BUY YES during the post-event pre-settlement window when carry net of fee and a small dispute-haircut exceeds the money-market hurdle for that tenor; hold to on-chain payout. Tenor is fixed by protocol liveness, making annualization precise. Cluster by cycle.",
+    "params": {"liveness_days": "[1, 2, 3]", "dispute_haircut": "[0.002, 0.01]", "hurdle_ann": "[0.10, 0.30]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won", "resolution_ts"], "min_independent_N": "50 markets", "on_hand": true},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "settle_date", "outcome_won"], "min_independent_N": "100 markets", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Capital-efficiency carry ranking (annualized yield per locked-day)",
+    "class": "carry",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Across all near-certain favorites, the binding constraint is capital: you want the highest annualized carry per dollar-day locked. A portfolio that always rotates capital into the shortest-tenor highest-carry near-certain leg should dominate buy-and-hold-to-distant-settlement, even if each individual leg's carry is unremarkable.",
+    "signal": "For every band-qualified favorite at each date: yield_per_day = (1/price - 1)/days_to_resolution. Rank universe daily; allocate to top-k by yield_per_day subject to per-race and per-cycle caps.",
+    "rule": "Each day, deploy available capital to the top-k near-certain legs ranked by yield_per_day (net of fee amortized over tenor); roll capital as legs settle into the next-best legs. Portfolio-level Sharpe and max-drawdown reported; cluster-robust by cycle; holdout re-runs the same ranking with frozen band/hurdle.",
+    "params": {"top_k": "[5, 10, 20]", "band": "[0.90, 0.98]", "per_race_cap": "[0.05, 0.10]", "max_days": "[14, 30]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["market_id", "race_id", "price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true},
+      {"name": "features_v2", "granularity": "daily", "fields": ["consensus_spread", "drift_7d"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Capital-efficiency carry — fee-amortization stress variant",
+    "class": "carry",
+    "template_or_variant": "variant",
+    "of_template": "Capital-efficiency carry ranking (annualized yield per locked-day)",
+    "hypothesis": "Short-tenor rotation pays fees more often; the strategy may invert sign once fee-per-rotation is amortized over fewer locked-days. This variant stresses the fee model to find the tenor floor where rotation still beats hold-to-settlement.",
+    "signal": "Same yield_per_day but subtract entry fee amortized over tenor: net_ypd = ((1/price -1) - fee)/days_to_resolution.",
+    "rule": "Rank by net_ypd under escalating fee assumptions; identify the minimum tenor at which net_ypd ranking still yields positive holdout carry. Pure robustness/placebo variant on the template above.",
+    "params": {"fee_grid": "[0.005, 0.01, 0.02]", "min_tenor_days": "[2, 5, 10]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["price_yes", "date", "settle_date", "outcome_won"], "min_independent_N": "300 markets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  }
+]

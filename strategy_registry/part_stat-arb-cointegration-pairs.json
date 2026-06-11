@@ -1,0 +1,609 @@
+[
+  {
+    "name": "engle_granger_state_pair_resid_fade",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Two same-office races in correlated states (e.g. WI/MI Senate) share a national swing factor; the daily YES-price spread is cointegrated and its stationary residual mean-reverts as transient idiosyncratic news decays.",
+    "signal": "Engle-Granger 2-step on log-odds: logit(p_A) = a + b*logit(p_B) + e_t over a 60d in-sample window; z = (e_t - mean(e))/std(e). ADF p-value on e gates the pair.",
+    "rule": "Form universe of same-office state pairs with |Pearson corr of daily logit|>0.6 over 60d. For ADF-stationary pairs (p<0.10), when |z|>2.0 enter long-cheap/short-rich at hedge ratio b: buy YES of the contract with negative residual, short (buy NO) the positive-residual one. Exit at |z|<0.5 or election resolution. Size = base * min(1, |z|/3). Fees+1-day lag applied via on-chain taker fee proxy.",
+    "params": {"window_d": "60", "z_entry": "2.0", "z_exit": "0.5", "corr_floor": "0.6", "adf_p": "0.10", "hedge": "OLS_beta"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "state", "cycle", "as_of", "yes_price", "election_date"], "min_independent_N": "40 race-pairs across 3+ cycles", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "eg_pair_window_30d",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "engle_granger_state_pair_resid_fade",
+    "hypothesis": "Same as Engle-Granger pair fade but a shorter cointegration window reacts faster to regime change at the cost of noisier hedge ratio.",
+    "signal": "Engle-Granger residual z-score with 30d rolling window.",
+    "rule": "Identical to template but window_d=30; re-estimate hedge ratio daily.",
+    "params": {"window_d": "30", "z_entry": "2.0", "z_exit": "0.5", "corr_floor": "0.6", "adf_p": "0.10"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office", "state"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "eg_pair_window_90d",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "engle_granger_state_pair_resid_fade",
+    "hypothesis": "Longer window gives a more stable cointegrating vector but risks spanning a structural break in the race.",
+    "signal": "Engle-Granger residual z-score with 90d rolling window.",
+    "rule": "Identical to template but window_d=90.",
+    "params": {"window_d": "90", "z_entry": "2.0", "z_exit": "0.5", "corr_floor": "0.6", "adf_p": "0.10"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "eg_pair_z_entry_2_5",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "engle_granger_state_pair_resid_fade",
+    "hypothesis": "Stricter entry threshold trades less often but only on larger dislocations, improving per-trade EV if reversion is real.",
+    "signal": "Engle-Granger residual z-score, entry at |z|>2.5.",
+    "rule": "Template rule with z_entry=2.5, z_exit=0.5.",
+    "params": {"window_d": "60", "z_entry": "2.5", "z_exit": "0.5", "corr_floor": "0.6"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "eg_pair_z_entry_1_5_exit_0",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "engle_granger_state_pair_resid_fade",
+    "hypothesis": "Looser entry / full-mean exit captures small reversions but is more exposed to fees and drift.",
+    "signal": "Engle-Granger residual z-score, entry |z|>1.5 exit at z crossing 0.",
+    "rule": "Template rule with z_entry=1.5, z_exit=0.0.",
+    "params": {"window_d": "60", "z_entry": "1.5", "z_exit": "0.0", "corr_floor": "0.6"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "eg_pair_corr_floor_0_8",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "engle_granger_state_pair_resid_fade",
+    "hypothesis": "Restricting to very tightly correlated pairs reduces spurious cointegration and basis risk.",
+    "signal": "Engle-Granger residual z-score on pairs with logit-corr>0.8.",
+    "rule": "Template rule with corr_floor=0.8.",
+    "params": {"window_d": "60", "z_entry": "2.0", "z_exit": "0.5", "corr_floor": "0.8"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "25 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "johansen_basket_vecm_reversion",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A basket of 3-6 correlated Senate races has multiple cointegrating relations; the Johansen-derived error-correction term predicts mean-reverting moves on the most disequilibrated leg.",
+    "signal": "Johansen trace test on logit prices of a basket; take the leading cointegrating vector beta and compute the error-correction term ect_t = beta' * logit(p_t); z_ect = standardized ect.",
+    "rule": "For baskets where Johansen trace rejects r=0 at 5%, when |z_ect|>2 take a portfolio position proportional to -beta (long under-valued legs, short over-valued legs) scaled to dollar-neutral. Exit at |z_ect|<0.5 or any leg resolves. Re-fit Johansen weekly out-of-sample.",
+    "params": {"basket_size": "3-6", "window_d": "75", "z_entry": "2.0", "z_exit": "0.5", "trace_alpha": "0.05", "refit": "weekly"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "as_of", "yes_price", "cycle"], "min_independent_N": "20 baskets across cycles", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "johansen_basket_size_2",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "johansen_basket_vecm_reversion",
+    "hypothesis": "Pure pairwise Johansen (n=2) is the cleanest VECM and least prone to overfit a high-dim cointegrating space.",
+    "signal": "Johansen on 2-leg baskets, single cointegrating vector ECT.",
+    "rule": "Template rule restricted to basket_size=2.",
+    "params": {"basket_size": "2", "window_d": "75", "z_entry": "2.0", "z_exit": "0.5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "johansen_full_office_basket",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "johansen_basket_vecm_reversion",
+    "hypothesis": "Using all competitive races of one office in a cycle as a large basket lets the dominant national factor be hedged out, isolating idiosyncratic reversion.",
+    "signal": "Johansen on the full competitive-office basket (8-12 legs), trade the second cointegrating vector to be factor-neutral.",
+    "rule": "Template rule with basket_size=all competitive office races; use cointegrating vector orthogonal to the equal-weight national direction.",
+    "params": {"basket_size": "8-12", "window_d": "90", "z_entry": "2.0", "z_exit": "0.5", "vector": "non_national"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "cycle", "as_of", "yes_price"], "min_independent_N": "6 office-cycle baskets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "kalman_dynamic_hedge_innovation_fade",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The hedge ratio between two correlated contracts drifts over the campaign; a Kalman filter with a time-varying beta produces a fair value whose innovation (one-step prediction error) is transient and reverts.",
+    "signal": "State-space model logit(p_A,t) = beta_t * logit(p_B,t) + alpha_t + v_t with random-walk beta_t,alpha_t. Kalman innovation nu_t = observed - predicted; standardized by sqrt(innovation variance) -> z_nu.",
+    "rule": "When |z_nu|>2, fade the innovation: if A is above its Kalman fair value, short A / long beta_t units of B. Exit when z_nu mean-reverts inside +/-0.5 or after 5 trading days. Beta updated each day from the filter (no look-ahead). Apply fee+1d lag.",
+    "params": {"obs_var": "EM-estimated", "state_var_q": "1e-4", "z_entry": "2.0", "z_exit": "0.5", "max_hold_d": "5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office", "state"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "kalman_hedge_state_var_high",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "kalman_dynamic_hedge_innovation_fade",
+    "hypothesis": "A higher process-noise lets beta track regime shifts faster, reducing stale-hedge basis risk near events.",
+    "signal": "Kalman innovation z with state variance q=1e-3.",
+    "rule": "Template rule with state_var_q=1e-3.",
+    "params": {"state_var_q": "1e-3", "z_entry": "2.0", "z_exit": "0.5", "max_hold_d": "5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "kalman_hedge_state_var_low",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "kalman_dynamic_hedge_innovation_fade",
+    "hypothesis": "Near-static beta (very low q) approximates a fixed OLS hedge but with smoother updating; tests whether dynamic hedging adds anything over static.",
+    "signal": "Kalman innovation z with state variance q=1e-6.",
+    "rule": "Template rule with state_var_q=1e-6.",
+    "params": {"state_var_q": "1e-6", "z_entry": "2.0", "z_exit": "0.5", "max_hold_d": "5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "kalman_intraday_fill_innovation",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "kalman_dynamic_hedge_innovation_fade",
+    "hypothesis": "On trade-level on-chain data the Kalman innovation between two co-listed Polymarket contracts decays within hours, exploitable before the next block-level repricing.",
+    "signal": "Kalman beta on block_ts-resampled (hourly) on-chain mid; innovation z on the faster series.",
+    "rule": "Template rule but fit on hourly-resampled on-chain prices; fade innovation, exit within 12h. Use true taker fees from fee_usd_taker; lag = 1 block.",
+    "params": {"resample": "1h", "z_entry": "2.0", "z_exit": "0.5", "max_hold_h": "12"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "30 co-listed pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "distance_pairs_ssd_normalized_price",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Gatev-style distance pairs: races whose normalized price paths historically track closely will revert when they diverge, without assuming formal cointegration.",
+    "signal": "Normalize each race's YES price to cumulative return index over a 60d formation window; rank all candidate pairs by sum-of-squared-deviations (SSD); pick the lowest-SSD pairs. Trade signal = current normalized-price gap in std units (historical spread std).",
+    "rule": "In a trading window after formation, open when the normalized-price gap exceeds 2 historical std; long the lower index, short the higher. Close at gap convergence or end of trading window. No hedge-ratio estimation (1:1 on normalized series). Fee+lag aware.",
+    "params": {"formation_d": "60", "trading_d": "30", "open_std": "2.0", "close_std": "0.0", "top_pairs": "20"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office", "state"], "min_independent_N": "50 candidate pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "distance_pairs_open_std_1_5",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "distance_pairs_ssd_normalized_price",
+    "hypothesis": "Lower opening threshold trades more pairs more often, testing whether smaller divergences still revert net of fees.",
+    "signal": "SSD-distance normalized gap, open at 1.5 std.",
+    "rule": "Template rule with open_std=1.5.",
+    "params": {"formation_d": "60", "trading_d": "30", "open_std": "1.5", "close_std": "0.0", "top_pairs": "20"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "50 candidate pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "distance_pairs_top5_tightest",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "distance_pairs_ssd_normalized_price",
+    "hypothesis": "Trading only the 5 tightest-tracking pairs concentrates capital in the cleanest relationships and lowers false signals.",
+    "signal": "SSD-distance normalized gap on top-5 lowest-SSD pairs only.",
+    "rule": "Template rule with top_pairs=5.",
+    "params": {"formation_d": "60", "trading_d": "30", "open_std": "2.0", "top_pairs": "5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "15 pairs across cycles", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "copula_pairs_conditional_mispricing",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Linear cointegration misses nonlinear/tail dependence; a copula on two races' price-return marginals flags states where one contract is conditionally rich given the other's move, which then corrects.",
+    "signal": "Fit empirical marginals (ECDF) of daily logit-returns for A,B; fit a parametric copula (Gaussian/Clayton/Gumbel via AIC) on the formation window. Mispricing index MI_A = P(U_A <= u_A | U_B = u_B) - u_A from the conditional copula; analogously MI_B.",
+    "rule": "When MI_A>0.5 (A under-priced conditional on B) and MI_B<-0.5, long A / short B (1:1 on normalized). Exit when both MI within +/-0.1 or trading window ends. Re-fit copula each formation period; strictly out-of-sample trading window. Fee+lag aware.",
+    "params": {"formation_d": "60", "trading_d": "30", "copula": "AIC-selected", "mi_entry": "0.5", "mi_exit": "0.1"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "copula_pairs_clayton_lowtail",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "copula_pairs_conditional_mispricing",
+    "hypothesis": "Forcing a Clayton copula targets lower-tail dependence: joint crashes in correlated YES prices that snap back when the scare proves idiosyncratic.",
+    "signal": "Clayton-copula conditional mispricing index, traded only on lower-tail signals (both U low).",
+    "rule": "Template rule fixed to Clayton copula; only enter when u_A,u_B both <0.3.",
+    "params": {"formation_d": "60", "trading_d": "30", "copula": "Clayton", "tail": "lower", "mi_entry": "0.5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "30 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "lead_lag_national_to_state_correction",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A liquid national/generic-ballot or presidential contract leads thin down-ballot state contracts; when the national move is not yet reflected in a cointegrated state contract, the state contract is predictably mispriced.",
+    "signal": "Estimate lead-lag via cross-correlation of daily logit-returns; for the lagging state contract compute expected = its cointegrating beta * leader's contemporaneous logit; gap = leader-implied fair - state price.",
+    "rule": "When |gap| > 2 historical gap-std and cross-corr peaks at positive lag (leader leads by 1-3 days), take state contract toward leader-implied value (long if state below). Hold until convergence or lag horizon (3d). Hedge with beta units of leader. Fee+lag aware; only trade if state contract has a tradable on-chain quote.",
+    "params": {"xcorr_window_d": "60", "max_lag_d": "3", "gap_entry_std": "2.0", "gap_exit_std": "0.5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "as_of", "yes_price", "cycle"], "min_independent_N": "30 leader-follower pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "lead_lag_max_lag_1d",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "lead_lag_national_to_state_correction",
+    "hypothesis": "A one-day lead horizon targets the fastest, most likely-real propagation while avoiding slow drift contamination.",
+    "signal": "Lead-lag correction gap restricted to lag=1d peak.",
+    "rule": "Template rule with max_lag_d=1.",
+    "params": {"xcorr_window_d": "60", "max_lag_d": "1", "gap_entry_std": "2.0"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "30 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "lead_lag_onchain_intraday",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "lead_lag_national_to_state_correction",
+    "hypothesis": "At trade level, a liquid leg's fills lead the thin leg's repricing within hours; the intraday lead-lag correction is exploitable before block-level catch-up.",
+    "signal": "Hourly-resampled on-chain mids; cross-correlation lead-lag in hours; leader-implied gap on the lagging contract.",
+    "rule": "Template rule on hourly on-chain series, max lag 6h, exit within 12h. True taker fees and 1-block lag.",
+    "params": {"resample": "1h", "max_lag_h": "6", "gap_entry_std": "2.0", "max_hold_h": "12"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "size_usdc", "side", "fee_usd_taker"], "min_independent_N": "20 co-listed leader-follower pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ratio_spread_reversion_logodds",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The log-odds ratio between two contracts on the same underlying outcome family (e.g. nominee-to-win vs party-to-win-seat) is a stationary spread driven by a stable conditional probability; deviations revert.",
+    "signal": "spread_t = logit(p_A) - logit(p_B) where A is a sub-event of B (or strongly nested). z = (spread_t - rolling_mean)/rolling_std over 45d.",
+    "rule": "When z>2 (A rich relative to its logical share of B), short A / long B; when z<-2 reverse. Exit at |z|<0.5 or resolution. 1:1 log-odds hedge. Drops pairs failing a no-arb sanity (must respect p_A<=p_B if nested). Fee+lag aware.",
+    "params": {"window_d": "45", "z_entry": "2.0", "z_exit": "0.5", "nesting_check": "true"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "as_of", "yes_price", "question"], "min_independent_N": "25 nested pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ratio_spread_halflife_sized",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "ratio_spread_reversion_logodds",
+    "hypothesis": "Sizing inversely to the estimated OU half-life concentrates capital where reversion is fast and avoids slow/non-mean-reverting spreads.",
+    "signal": "Same log-odds spread z, plus OU half-life from AR(1) fit; trade only if half-life < trading horizon.",
+    "rule": "Template rule but require estimated half-life < 10d; position size = base * (10 / half-life) capped at 2x.",
+    "params": {"window_d": "45", "z_entry": "2.0", "halflife_max_d": "10", "size_scale": "inverse_halflife"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "25 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "rolling_ols_beta_resid_zscore",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A simple rolling-OLS hedge of one contract on a correlated one yields residuals that, when standardized, mean-revert; this is the baseline stat-arb to benchmark fancier hedges against.",
+    "signal": "Rolling 40d OLS logit(p_A)~logit(p_B); residual z = standardized residual of the latest point.",
+    "rule": "When |z|>2 fade residual at OLS beta hedge; exit |z|<0.5. Re-estimate beta daily, strictly using past data only. Fee+1d lag.",
+    "params": {"window_d": "40", "z_entry": "2.0", "z_exit": "0.5", "hedge": "rolling_OLS"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "tls_orthogonal_hedge_resid",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "rolling_ols_beta_resid_zscore",
+    "hypothesis": "Total-least-squares (orthogonal regression) hedge ratio is symmetric to which leg is dependent and reduces attenuation bias from noisy prices, giving cleaner stationary residuals.",
+    "signal": "Rolling TLS/PCA first-component hedge ratio; residual z off the orthogonal line.",
+    "rule": "Template rule but hedge ratio from first principal component (TLS) instead of OLS.",
+    "params": {"window_d": "40", "z_entry": "2.0", "hedge": "TLS_PCA"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "40 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "beta_neutral_basket_long_short_resid",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Cross-sectional stat-arb: after regressing every competitive race's logit on the daily national factor, the residual ranks identify temporarily rich/cheap races that revert toward their factor-implied value.",
+    "signal": "Daily: estimate national factor (cross-sectional mean logit or first PCA factor of competitive races); residual_i = logit(p_i) - beta_i*factor; cross-sectional z of residuals.",
+    "rule": "Each day go long the bottom-quintile residual races (cheap) and short the top-quintile (rich), factor/beta-neutral and dollar-neutral. Rebalance daily, hold until residual reverts or weekly rebalance. Fee+lag aware; require >=10 simultaneous competitive races.",
+    "params": {"factor": "PCA1", "quantile": "0.2", "rebal": "daily", "neutral": "beta_dollar"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "cycle", "as_of", "yes_price"], "min_independent_N": "10+ races per day across 3 cycles", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "basket_ls_meanfactor_tercile",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "beta_neutral_basket_long_short_resid",
+    "hypothesis": "Using the simple cross-sectional mean as the factor and terciles (vs PCA/quintiles) is more robust with the small daily cross-section typical of competitive races.",
+    "signal": "Residual vs cross-sectional mean logit; tercile long-short.",
+    "rule": "Template rule with factor=cross-sectional-mean, quantile=1/3.",
+    "params": {"factor": "mean", "quantile": "0.333", "rebal": "daily"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "as_of", "yes_price"], "min_independent_N": "8+ races per day", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "basket_ls_weekly_rebal",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "beta_neutral_basket_long_short_resid",
+    "hypothesis": "Weekly rebalance cuts fee churn dramatically; tests whether residual-reversion edge survives lower turnover.",
+    "signal": "Same residual cross-sectional z, evaluated and traded weekly.",
+    "rule": "Template rule with rebal=weekly.",
+    "params": {"factor": "PCA1", "quantile": "0.2", "rebal": "weekly"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "10+ races per week", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "primary_general_cointegration_pair",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "A candidate's primary-win contract and the same candidate's general-election contract are linked by P(general)=P(primary)*P(general|nominee); the spread between observed general price and primary*conditional is a tradable cointegrated relation.",
+    "signal": "spread_t = logit(p_general) - logit(p_primary) - logit(theta_cond) where theta_cond is a rolling-estimated conditional general-win given nomination. z over 30d.",
+    "rule": "When |z|>2 fade the general-vs-primary spread (e.g. general too cheap given primary strength -> long general / short primary at hedge ratio). Exit at |z|<0.5 or primary resolution. Uses down-ballot+primary daily panel. Fee+lag aware.",
+    "params": {"window_d": "30", "z_entry": "2.0", "z_exit": "0.5", "theta_cond": "rolling_est"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "is_primary", "as_of", "yes_price", "question"], "min_independent_N": "20 primary-general candidate pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "primary_general_le_theta_conditional",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "primary_general_cointegration_pair",
+    "hypothesis": "Replacing the rolling conditional estimate with the calibrated Le-2026 theta matrix gives a sharper, less in-sample-fit fair value for the primary->general link.",
+    "signal": "Same primary-general log-odds spread but theta_cond drawn from le_theta_matrix.",
+    "rule": "Template rule with theta_cond from calibration_theta.json (static per office/state).",
+    "params": {"window_d": "30", "z_entry": "2.0", "theta_cond": "le_theta"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "is_primary", "as_of", "yes_price"], "min_independent_N": "20 pairs", "on_hand": true},
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["office", "state", "theta"], "min_independent_N": "n/a", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "incumbent_party_cohort_spread_reversion",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Races sharing a covariate cohort (same incumbent party, similar prior margin) move together via partisan tides; the spread of a race vs its matched-cohort mean is stationary and reverts.",
+    "signal": "Cohort = bucket on pres_incumbent_party_D and binned state_pres_margin_prior; spread_i = logit(p_i) - cohort_mean_logit; z over 45d.",
+    "rule": "When |z|>2, trade race i toward cohort mean (long if below), hedged short/long a synthetic cohort basket (equal-weight peers). Exit |z|<0.5 or resolution. Cohort recomputed daily from features panel. Fee+lag aware.",
+    "params": {"window_d": "45", "z_entry": "2.0", "z_exit": "0.5", "cohort_keys": "incumbent_party,margin_bin"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "30 races per cohort-day", "on_hand": true},
+      {"name": "features_horizon", "granularity": "static", "fields": ["race_key", "pres_incumbent_party_D", "state_pres_margin_prior"], "min_independent_N": "n/a", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "cohort_spread_margin_only",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "incumbent_party_cohort_spread_reversion",
+    "hypothesis": "Defining cohorts purely on prior-margin similarity (ignoring incumbency) yields larger, more stable peer baskets.",
+    "signal": "Cohort spread z with cohort defined by margin-decile only.",
+    "rule": "Template rule with cohort_keys=margin_decile only.",
+    "params": {"window_d": "45", "z_entry": "2.0", "cohort_keys": "margin_decile"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "30 races per cohort-day", "on_hand": true},
+      {"name": "features_horizon", "granularity": "static", "fields": ["race_key", "state_pres_margin_prior"], "min_independent_N": "n/a", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "ou_optimal_band_pair_trade",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "For a cointegrated pair whose spread follows an Ornstein-Uhlenbeck process, the EV-optimal entry/exit bands are functions of mean-reversion speed and fee; using model-implied bands beats fixed z=2.",
+    "signal": "Fit OU (kappa, mu, sigma) to the cointegration residual via AR(1) MLE; compute fee-aware optimal entry band a* and exit at mu (closed-form/numeric from kappa,sigma,fee).",
+    "rule": "Enter when spread crosses +/- a* (model-optimal), exit at mu; size from OU stationary variance. Only trade pairs with kappa>0 (significant reversion) and half-life < trading window. Strictly OOS band parameters. Fee+lag aware.",
+    "params": {"ou_fit": "AR1_MLE", "band": "fee_optimal_a_star", "exit": "mu", "kappa_min": ">0_sig"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "35 cointegrated pairs", "on_hand": true}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "ou_band_fixed_kappa_filter",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "ou_optimal_band_pair_trade",
+    "hypothesis": "Pre-filtering to only high-kappa (fast-reverting) pairs and using a fixed 1.5-sigma band tests whether the OU edge is really about pair selection rather than band optimization.",
+    "signal": "OU kappa filter (top tercile) with fixed 1.5-sigma entry band.",
+    "rule": "Template rule but band fixed at 1.5 sigma, restricted to top-tercile kappa pairs.",
+    "params": {"band": "1.5_sigma", "kappa_filter": "top_tercile", "exit": "mu"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "20 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "xvenue_cointegration_spread_fade",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "The SAME race on two venues (Polymarket vs Kalshi/Manifold) is a near-perfect cointegrated pair; transient venue-specific divergence beyond fees reverts. This is stat-arb on the spread, not naive static cross-venue arb (proven null), because it conditions on a fitted reversion model and lag.",
+    "signal": "spread_t = logit(yes_price_a) - logit(yes_price_b) from paired snapshots; z over the available history of that race-pair; reversion modeled with AR(1).",
+    "rule": "When z exceeds the fee+latency-adjusted band AND AR(1) shows significant reversion, long the cheaper venue / short the richer on the same race; close on convergence or when dt_minutes staleness exceeds threshold. Explicitly require executable two-sided liquidity. Fee+lag aware.",
+    "params": {"band": "fee_lat_adjusted", "ar1_sig": "0.05", "max_staleness_min": "30"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["race_key", "platform_a", "platform_b", "yes_price_a", "yes_price_b", "dt_minutes", "as_of_a", "as_of_b"], "min_independent_N": "60 paired race-snapshots", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "xvenue_cointegration_onchain_anchored",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "xvenue_cointegration_spread_fade",
+    "hypothesis": "Anchoring the 'fair' side to the on-chain Polymarket fill price (real executable) rather than a quoted mid sharpens the cross-venue spread and avoids phantom-liquidity false edges.",
+    "signal": "Cross-venue spread using on-chain Polymarket VWAP as leg A vs quoted leg B; AR(1) reversion z.",
+    "rule": "Template rule with leg A price = on-chain VWAP from oc_primary; only enter when on-chain shows real fills within the window. True taker fees.",
+    "params": {"band": "fee_lat_adjusted", "leg_a_price": "onchain_vwap", "ar1_sig": "0.05"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["race_key", "platform_b", "yes_price_b", "as_of_b"], "min_independent_N": "40 race-pairs", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "size_usdc", "fee_usd_taker"], "min_independent_N": "40 race-pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "multicycle_analog_race_pairs",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Cross-domain transfer within stat-arb: a current race and a structurally analogous race from a prior cycle (same state/office archetype) follow similar campaign-arc price dynamics; deviation of the current arc from the historical analog template signals over/under-reaction that reverts.",
+    "signal": "Align current race's days-to-election price path with the matched prior-cycle analog (DTW or fixed DTE alignment); deviation_t = logit(p_current,dte) - logit(p_analog,dte); z over the matched envelope of analogs.",
+    "rule": "When |z|>2 vs the analog envelope, trade current race toward analog-implied value (single-leg, no opposing hedge available across cycles -> size conservatively, treat analog as prior not as a tradable hedge). Exit on convergence or resolution. Strictly use only resolved prior cycles. Fee+lag aware.",
+    "params": {"match": "state_office_archetype", "align": "DTE", "z_entry": "2.0", "n_analogs": ">=3"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "state", "cycle", "as_of", "yes_price", "election_date"], "min_independent_N": "30 current races with >=3 analogs each", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "analog_pairs_dtw_envelope",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "multicycle_analog_race_pairs",
+    "hypothesis": "Dynamic-time-warping alignment of the campaign arc (rather than rigid DTE) better matches analogs whose key events occur at different times, tightening the deviation envelope.",
+    "signal": "DTW-aligned deviation from analog envelope.",
+    "rule": "Template rule with align=DTW.",
+    "params": {"match": "state_office_archetype", "align": "DTW", "z_entry": "2.0"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "state", "cycle", "as_of", "yes_price"], "min_independent_N": "30 current races", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "fractional_cointegration_long_memory_spread",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Some race-pair spreads are fractionally (not unit-root) cointegrated: the spread is long-memory mean-reverting (0<d<0.5). Standard z-fade mistimes these; using the fractional-differencing residual captures slow reversion correctly.",
+    "signal": "Estimate fractional integration order d of the cointegration residual (GPH/Whittle); fractionally difference to (1-L)^d residual; z on the differenced stationary series.",
+    "rule": "Trade pairs with estimated 0<d<0.5 (long-memory stationary): fade z>2 on the fractionally-differenced spread, exit at convergence. Skip pairs with d>=0.5 (non-stationary) or d<=0 (anti-persistent). OOS d-estimation. Fee+lag aware.",
+    "params": {"d_estimator": "GPH", "d_band": "(0,0.5)", "z_entry": "2.0", "z_exit": "0.5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "30 pairs with long history", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "down_ballot_thin_vs_liquid_basket_resid",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Thin down-ballot/local contracts are cointegrated with a liquid basket of their parent-level races (e.g. a House district vs its state's Senate + national); thin legs lag and revert toward the liquid-basket-implied fair value.",
+    "signal": "Regress thin-contract logit on a basket of liquid parent contracts (state Senate, national) over 60d; residual z. Cross-correlation confirms thin leg lags.",
+    "rule": "When residual z>2 and thin leg confirmed lagging, take the thin contract toward basket-implied fair, hedged with the fitted basket weights. Exit on convergence/resolution. Only trade thin legs that have any on-chain executable quote. Fee+lag aware; conservative sizing for low liquidity.",
+    "params": {"window_d": "60", "z_entry": "2.0", "basket": "parent_liquid_races", "liquidity_gate": "onchain_quote"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "state", "as_of", "yes_price", "cycle"], "min_independent_N": "25 thin-vs-basket sets", "on_hand": true},
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["race_key", "block_ts", "price", "size_usdc"], "min_independent_N": "25 thin legs with fills", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "pca_eigenportfolio_resid_reversion",
+    "class": "stat-arb",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Avellaneda-Lee style: project the competitive-race logit panel onto its top PCA eigenportfolios; the idiosyncratic residual (orthogonal to top factors) is an OU process that mean-reverts, giving a multi-factor stat-arb signal richer than single-pair.",
+    "signal": "Daily PCA on 60d window of competitive-race logit returns; keep top k=2 eigenportfolios; residual_i = return_i - sum_k beta_ik*F_k; cumulative residual s_i; OU s-score = (s_i-mu_i)/sigma_i.",
+    "rule": "Open long when s-score < -1.25, close at -0.5; open short when s-score > +1.25, close at +0.75 (asymmetric Avellaneda-Lee bands). Hedge each leg with its factor betas (factor-neutral). Daily rebalance. Require k+5 simultaneous races. Fee+lag aware.",
+    "params": {"window_d": "60", "k_factors": "2", "open": "1.25", "close_long": "0.5", "close_short": "0.75"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "office", "cycle", "as_of", "yes_price"], "min_independent_N": "10+ races/day across cycles", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "pca_eigenportfolio_k1",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "pca_eigenportfolio_resid_reversion",
+    "hypothesis": "Keeping only the dominant national factor (k=1) is the most defensible decomposition given the limited cross-section; tests whether the second factor adds signal or noise.",
+    "signal": "Avellaneda-Lee s-score residual with k=1 eigenportfolio.",
+    "rule": "Template rule with k_factors=1.",
+    "params": {"window_d": "60", "k_factors": "1", "open": "1.25", "close_long": "0.5"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price", "office"], "min_independent_N": "10+ races/day", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "pca_eigenportfolio_symmetric_bands",
+    "class": "stat-arb",
+    "template_or_variant": "variant",
+    "of_template": "pca_eigenportfolio_resid_reversion",
+    "hypothesis": "Symmetric entry/exit bands remove the asymmetric-band degree of freedom (a common overfit) to test whether the eigenportfolio reversion is real independent of band tuning.",
+    "signal": "s-score with symmetric +/-1.5 open, +/-0.3 close.",
+    "rule": "Template rule with open=1.5 close=0.3 symmetric.",
+    "params": {"window_d": "60", "k_factors": "2", "open": "1.5", "close": "0.3", "symmetric": "true"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["race_key", "as_of", "yes_price"], "min_independent_N": "10+ races/day", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  }
+]

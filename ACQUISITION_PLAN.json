@@ -1,0 +1,240 @@
+{
+  "headline": "Two genuinely-new, on-data-already backtestable angles dominate: (A) favorite-longshot / political-underconfidence debias on the full resolved panel, and (B) trade-level Polymarket microstructure (OFI / last-mile / event-study) on the onchain fills \u2014 everything else is either already-NULL, forward-only (uncollectable historically), or paid/blocked. Acquire Polymarket Data API /trades + a free DUNE_API_KEY to scale onchain N, and start forward WebSocket/reward capture NOW; backtest favorite-longshot and last-mile-convergence first because they need no new data.",
+  "data_acquisition_plan": [
+    {
+      "rank": 1,
+      "name": "Polymarket Data API /trades (public, no-auth, per-fill)",
+      "what": "GET https://data-api.polymarket.com/trades for EVERY resolved Polymarket race in the repo: per-fill price/size/side/timestamp/txhash, second-resolution. Backfill by market/time window (limit<=10k, offset pagination).",
+      "access": "Public REST, no key, ~1000/hr. Lowest-friction path; repo already has resolved market token_ids to iterate.",
+      "granularity": "trade-level intraday (second-resolution)",
+      "feasibility": "easy",
+      "why_priority": "Directly converts the 96%-midnight daily archive into intraday fills across MANY markets, not just the 2 marquee 2024 races currently in oc_series.parquet. This is the single highest-leverage, zero-cost, zero-blocker fix to the granularity AND large-N constraints simultaneously. Unlocks OFI, last-mile, event-study, complementary-token, post-large-taker, smart-money, and lead-lag classes at once.",
+      "attacks_constraint": "both"
+    },
+    {
+      "rank": 2,
+      "name": "Free DUNE_API_KEY -> polymarket_polygon.market_trades / ctfexchange_evt_orderfilled",
+      "what": "Add a free Dune key (repo oc_dune.py returned HTTP 401 / 0 rows ONLY for lack of key). SQL-joinable full onchain history 2020-2024, aggregate fills to any intraday bar, compute YES+NO deviation + Kyle-lambda + wallet identity.",
+      "access": "Free tier 2,500 credits/mo incl. API+CSV export. Trivial unblock of already-scaffolded code.",
+      "granularity": "trade-level (block timestamp ~2s) + wallet identity",
+      "feasibility": "easy",
+      "why_priority": "Bulk-export path that avoids /trades rate-limit paging for the whole 2020-2024 corpus and adds wallet identity (needed for smart-money labeling + wash-cluster filter). One free key flips a working-but-blocked pipeline to live.",
+      "attacks_constraint": "both"
+    },
+    {
+      "rank": 3,
+      "name": "Polymarket CLOB getSamplingMarkets (reward config) \u2014 FORWARD CAPTURE",
+      "what": "Poll GET clob.polymarket.com/sampling-simplified-markets on a cron and store to build a reward-rate time series (max_incentive_spread, min_incentive_size, daily pool). NO historical archive exists \u2014 uncollectable retroactively.",
+      "access": "Public read, no auth, py-clob-client. Needs a persistent collector started NOW.",
+      "granularity": "market-level reward config snapshots (poll-forward)",
+      "feasibility": "easy",
+      "why_priority": "The MM-reward subsidy is the ONE liquidity-provision edge with a documented positive subsidy that could clear adverse selection on calm long-dated election markets. History is irrecoverable, so every day of delay is permanent data loss. Cheap insurance even if the eventual backtest verdict is null.",
+      "attacks_constraint": "new-feature"
+    },
+    {
+      "rank": 4,
+      "name": "Polymarket CLOB WebSocket (market channel) \u2014 FORWARD CAPTURE",
+      "what": "Persistent wss://ws-subscriber.polymarket.com/ws/market collector-to-Parquet capturing L2 book + last_trade for top liquid election/macro markets. Cannot be retro-fetched.",
+      "access": "No auth for market channel, free. Needs a daemonized collector (pair with the nosleep stack).",
+      "granularity": "tick-level (event-by-event) order book",
+      "feasibility": "moderate",
+      "why_priority": "The only source of true book depth/spread for adverse-selection-guarded MM and depth-imbalance signals. Forward-only, so start now even though it cannot backtest historically \u2014 it builds the corpus the MM and cross-venue-live algos need.",
+      "attacks_constraint": "granularity"
+    },
+    {
+      "rank": 5,
+      "name": "Kalshi /historical/trades + 1-min candlesticks",
+      "what": "Public no-auth GET docs.kalshi.com/historical/trades (taker side, ISO ts) + /historical/markets/{ticker}/candlesticks 1-min, for matched 2022/2024 races. Repo already has kalshi_finegrain.sqlite + kalshi_backfill.py partial.",
+      "access": "Free, no auth per schema; live window 3mo, older via /historical/* (cutoff queryable).",
+      "granularity": "trade-level + 1-min candles",
+      "feasibility": "easy",
+      "why_priority": "Independent regulated venue to (a) cross-validate favorite-longshot/drift sign with the exact $0.07p(1-p) fee, and (b) enable the simultaneity-fixed cross-venue lead-lag. Burgi-Whelan corpus came from here. Already scaffolded.",
+      "attacks_constraint": "both"
+    },
+    {
+      "rank": 6,
+      "name": "Le (2026) 216-cell calibration matrix (arXiv 2602.19520 supplementary)",
+      "what": "Import the published per-(venue x category x horizon) calibration slope theta matrix (politics Polymarket ~1.31, Kalshi ~1.64-1.74, 1wk-1mo ~1.83) as a prior, then validate walk-forward on own panel.",
+      "access": "Free arXiv html/pdf + supplementary. Fetch + parse.",
+      "granularity": "derived parameters (per-cell)",
+      "feasibility": "easy",
+      "why_priority": "A ready-made debias map over 292M trades means we don't have to estimate theta from a thin ~28-race sample first \u2014 import as prior, re-estimate per cycle for stability. Pure feature add, near-zero effort, directly feeds the top algorithm.",
+      "attacks_constraint": "new-feature"
+    },
+    {
+      "rank": 7,
+      "name": "Curated structural-vs-interpretive event calendar",
+      "what": "Hand-build UTC-timestamped taxonomy of shocks (debates, indictments, dropouts, deaths/health, court rulings, running-mate picks, major polls) from news/Wikipedia/FEC/court dockets.",
+      "access": "Free, manual. No API.",
+      "granularity": "event-level timestamps",
+      "feasibility": "moderate",
+      "why_priority": "Without an a-priori structural/interpretive label the event-study fade-vs-follow rules overfit. Cheap, high-leverage gating layer for the news-drift class. Needed before any event-study backtest is trustworthy.",
+      "attacks_constraint": "new-feature"
+    },
+    {
+      "rank": 8,
+      "name": "Manifold full data dump (bet-level + outcomes)",
+      "what": "docs.manifold.markets/data Firebase dump + REST: every bet timestamped, tens of thousands of resolved binaries. PLAY-MONEY \u2014 use ONLY to characterize drift/persistence half-life + calibration dynamics, never to estimate tradeable edge.",
+      "access": "Free, no key. Repo has manifold_ondisk_ids.json.",
+      "granularity": "bet-level (every bet)",
+      "feasibility": "easy",
+      "why_priority": "Largest free trade-level source for ~100x N to pin down the shape/half-life of news-drift and FL-bias curves with power. Strictly a dynamics laboratory; flagged non-tradeable so it cannot create a false GO.",
+      "attacks_constraint": "sample-size"
+    },
+    {
+      "rank": 9,
+      "name": "UMA Optimistic Oracle V2 + DVM subgraph (Polygon)",
+      "what": "UMA subgraph + OptimisticOracleV2 event logs (Propose/Dispute) + Polymarket UmaCtfAdapter; build labeled history of disputes, proposed outcomes, and whale-vote distributions.",
+      "access": "Free The Graph + Polygon logs. Moderate engineering, small N (dozens of disputes).",
+      "granularity": "event-level per proposal/dispute/vote",
+      "feasibility": "moderate",
+      "why_priority": "Enables the 'reject disputed markets' guard on the last-mile carry (load-bearing) and the speculative UMA-dispute reaction lottery. Small N caps it as a side bet, but the dispute-rejection filter is mandatory for the #2 algorithm.",
+      "attacks_constraint": "new-feature"
+    },
+    {
+      "rank": 10,
+      "name": "Fundamentals stack: FRED/BEA + Cook PVI + 538 polls + MEDSL returns",
+      "what": "Free FRED/BEA macro, Cook PVI (Wikipedia/Ballotpedia mirror), 538 generic-ballot/pollster archive, MIT Election Lab down-ballot returns + candidate-quality coding.",
+      "access": "Free keys / CSV / scrape. Moderate ETL.",
+      "granularity": "per-race static + outcome-level",
+      "feasibility": "moderate",
+      "why_priority": "Supplies model-as-prior features and expands down-ballot N where markets are thinnest. BUT literature says fundamentals never beat the market on accuracy (only earlier), so this is lower-priority \u2014 useful mainly to define the thin-early-market gate and as a sanity baseline, not as standalone alpha.",
+      "attacks_constraint": "sample-size"
+    },
+    {
+      "rank": 11,
+      "name": "Betfair Historic ADVANCED/PRO political tick data",
+      "what": "1s (ADVANCED) / 50ms (PRO) ladder+volume+BSP for UK/EU/India/Brazil/Canada elections 2016-2025; dozens of independent non-US real-money cycles.",
+      "access": "PAID per-market/subscription (pricing not public); UK/AU-centric; US-person access friction. Confirm politics inclusion BEFORE buying.",
+      "granularity": "intraday tick (1s/50ms)",
+      "feasibility": "hard",
+      "why_priority": "Gold-standard for attacking the ~28-independent-cycle sample-size wall with real-money international markets and validating FL-bias/closing-line efficiency out-of-sample. De-prioritized purely on cost+friction \u2014 acquire only if the free angles show a signal worth powering up.",
+      "attacks_constraint": "both"
+    },
+    {
+      "rank": 12,
+      "name": "AP / Decision Desk HQ official-call feed \u2014 BLOCKED for backtest",
+      "what": "Sub-minute election-night call triggers for AP-calls-X markets.",
+      "access": "Commercial/licensed, expensive, election-night only.",
+      "granularity": "event trigger timestamps (sub-minute)",
+      "feasibility": "blocked",
+      "why_priority": "Only feeds the early-call latency algo, which is operational (latency arms-race vs existing bots) not statistical, and is UN-backtestable on any historical data we can get (no historical election-night tick tape). Lowest leverage; do not pursue now.",
+      "attacks_constraint": "granularity"
+    }
+  ],
+  "algorithm_backtest_plan": [
+    {
+      "rank": 1,
+      "name": "Favorite-longshot / political-underconfidence debias (buy favorites, short longshots)",
+      "class": "favorite-longshot",
+      "spec": "On all resolved binaries, at fixed horizons (last close, 7d, 14d, 30d) bucket by mid-price into 10c bands. BUY (hold to resolution) every contract in [0.80,0.97]; SHORT longshots by BUYING the No leg for Yes in [0.03,0.15]; skip >0.97/<0.03 (penny-grid). ALSO trade Le-recalibrated p*=p^theta/(p^theta+(1-p)^theta) where p*-p>tau=0.04 after haircut, theta walk-forward per cycle (no look-ahead). Flat-$ sizing for unbiased test, then Kelly/4. Maker/0-fee on Polymarket politics; $0.07p(1-p) on Kalshi. Cluster SEs by race-cycle AND event-cluster; placebo by shuffling winners within price band \u2014 favorite-band return MUST collapse.",
+      "data_needed": "Resolved price at fixed horizons + outcome (HAVE), Le theta matrix (rank-6 acquire, cheap), event-cluster labels, per-venue fees.",
+      "data_on_hand": true,
+      "expected_verdict": "promising \u2014 the only edge multiple analysts independently sized positive (favorite leg +2-6% pre-fee on Polymarket, longshot-short the bigger prize). Honest caveat: thin, venue-sensitive, self-limiting, and the binding ~28-independent-cycle power problem means CIs will be wide. Real but modest.",
+      "rationale": "Most robust, most-replicated, most-sized finding across favorite-longshot, partisan, news-drift, resolution, and adjacent analysts. Backtestable TODAY on the daily panel (buy-and-hold-to-resolution is granularity-tolerant). Polymarket 0-fee politics is exactly where it survives. Run first."
+    },
+    {
+      "rank": 2,
+      "name": "Politics-only last-mile convergence carry",
+      "class": "resolution-edge",
+      "spec": "Universe: resolved Polymarket POLITICS (fee-free) binaries with known resolution date. Entry: best-ask YES in [0.90,0.985] AND time-to-resolution<=14d AND ask-depth>=target. Buy YES, hold to settlement, redeem at $1. Reject UMA disputed/ambiguous markets (rank-9 guard). Fractional-Kelly on empirical per-bucket win-rate. Net-edge filter: (true_prob - p) > slippage+gas AND annualized (1-p)/p*365/T > 12% hurdle. Walk the historical book (NOT midpoint) for slippage. Placebo: re-run on a WITH-fee category (crypto) to confirm fees kill it. Cluster by event/cycle.",
+      "data_needed": "Intraday fills + book for slippage realism (rank-1 /trades + later book) \u2014 daily can prototype the calibration curve but realistic fills need trade-level. Gamma metadata for category+resolution ts.",
+      "data_on_hand": true,
+      "expected_verdict": "coin-flip-to-promising \u2014 gross +0.76-1.5%/trade, net ~+0.3-0.8% after slippage; attractive only as recycled-capital annualized yield (~10-30% if resolutions days away). Survives ONLY in fee-free politics; NULL on fee categories. Real but tiny per-trade and capital-locked.",
+      "rationale": "Distinct mechanism (carry, not forecasting), explicitly fee-surviving in the politics category, and the calibration-curve prototype runs on daily data now; slippage realism upgrades when rank-1 fills land. Second priority."
+    },
+    {
+      "rank": 3,
+      "name": "Onchain-OFI short-horizon tilt (maker + taker variants)",
+      "class": "microstructure",
+      "spec": "Reconstruct TRUE signed taker flow from onchain OrderFilled (feed direction only ~59% accurate). Rolling OFI over W in {1,5,15,60}min; if OFI_z>+k hold YES for H in {5,30,60}min, exit on reversion or H; symmetric via No. ENTRY only when effective half-spread<=threshold (skip <0.10/>0.90 where spread 1300-1800bps). Backtest as MAKER (post inside touch, 0 fee / 25% rebate) AND taker (net $0.75-1.80/100sh). Placebo: shuffle OFI sign within token \u2014 Sharpe must collapse.",
+      "data_needed": "Trade-level onchain fills with reliable taker side + contemporaneous top-of-book. HAVE 2 marquee races (oc_series.parquet); needs rank-1/rank-2 to scale N + rank-4 WS for live book.",
+      "data_on_hand": true,
+      "expected_verdict": "likely-null for taker, coin-flip for maker \u2014 OFI predicts seconds-horizon moves but nets ~0 after spread+fees for a taker; only the maker/rebate variant is plausibly positive. Signal strongest exactly where it's unfillable (longshot books). Concentrated, fragile, post-2026-fee-eroded.",
+      "rationale": "Genuinely-new microstructure class, partially backtestable on the 2 races on hand as a proof-of-concept, fully backtestable once rank-1 scales N. Push above naive forecasting but temper expectations \u2014 maker variant only."
+    },
+    {
+      "rank": 4,
+      "name": "Conditional event-study fade/follow (VR + permanent/transitory gated)",
+      "class": "news-drift",
+      "spec": "On a watched liquid market, 5-min bins. Trigger on shock bin (|dP|>=4c in <=15min AND vol z>3). Classify in real time: variance-ratio VR(6) over next 30min, Glosten-Harris permanent/transitory decomposition, order-flow two-sidedness. If VR<1 + transitory dominates + one-sided -> FADE (target reversion to pre-event +20%, 4h stop). If VR>1 + permanent dominates + structural news -> FOLLOW (hold 1-3d, trail stop). Else NO TRADE. Require expected move (cents) > 2x half-spread or skip; only markets with half-spread<200bps. Gate by rank-7 event calendar.",
+      "data_needed": "Transaction-level fills w/ exact ts + signed size (onchain OrderFilled direction) + structural-event calendar (rank-7). HAVE 2 races; needs rank-1 scale + rank-7 calendar.",
+      "data_on_hand": true,
+      "expected_verdict": "likely-null-to-coin-flip \u2014 gross moves real (~9-11c) but central-range half-spread ~400bps round-trips ~800bps, leaving a few cents on a handful of clean events/cycle (small N). Plausibly positive ONLY on large unambiguous structural shocks (indictment/assassination/dropout) on the single deepest market.",
+      "rationale": "Documented split-by-shock-type dynamics (overreaction vs persistence) make this genuinely-new and not naive momentum. But fees+spread+small-N make the honest prior skeptical. Worth a scoped backtest on the deepest 2024 races already on hand."
+    },
+    {
+      "rank": 5,
+      "name": "Persistent-skill wallet ranking + slow-accumulation copy (split-sample, wash-filtered)",
+      "class": "smart-money",
+      "spec": "Label wallets via Gomez-Cram sign-randomization (10k direction-shuffles, flag >99th pctile). Persistence gate: skilled in BOTH 2018-2022 AND 2023-2024 halves. Wash/bait filter (Columbia network method: round-trip clusters, sub-penny, self-funding). Entry ONLY on SLOW accumulations (leader builds >=1d in deep market) where current ask <= leader_avg*(1+band), band 2-4c. Fill at ASK not mid; subtract gas+taker; require edge>2x slippage. Placebo: randomize which wallets are 'skilled' \u2014 edge must collapse.",
+      "data_needed": "Per-wallet trade-level fills + outcomes + liquidity + wash labels. Needs rank-1/rank-2 (Data API user= / Dune wallet identity). Not on hand at scale yet.",
+      "data_on_hand": false,
+      "expected_verdict": "likely-null for follower \u2014 LEADER edge real & persistent (~70% win, 3.14% skilled persisting 44% OOS) but FOLLOWER edge after slippage+lag+fees is small/fragile/plausibly-negative; mid-fills overstate 30-100%; bots front-run in ms. Realistic upper bound 2-5%/bet on heavily-filtered slow subset, easily negative if filters fail.",
+      "rationale": "Strong evidence skilled wallets EXIST; weak evidence you can FOLLOW them profitably. Genuinely-new, but gated behind data acquisition. Only the slow-accumulation, deep-liquidity, wash-filtered subset is even arguably tradeable \u2014 treat single-whale copy as ~0 expectancy."
+    },
+    {
+      "rank": 6,
+      "name": "Cross-venue Polymarket->Kalshi lead-lag (large-trade imbalance, simultaneity-fixed)",
+      "class": "lead-lag",
+      "spec": "Matched same-outcome pairs across venues. Polymarket net imbalance of LARGE trades (top quartile notional) over trailing 60-180s; when |imbalance|>threshold AND PM mid moves>=1.5c, predict same-direction Kalshi move over h in {10s,30s,60s,300s}. Take Kalshi at best price IF calibrated-move - 0.07p(1-p) - half-spread > 0. Kelly-capped by top-of-book depth (no book-walking). Exit at h / convergence / -2c. Placebo: shuffle PM timestamps -> edge collapses. Fee-on/off comparison. Enforce both legs fillable within the SAME minute (fixes the prior non-simultaneous-leg NULL).",
+      "data_needed": "Second-level paired PM (rank-1 onchain historical) + Kalshi intraday (rank-5; live window only, must collect forward) + contract-pair map. PM side partially reconstructable historically; Kalshi side forward-only.",
+      "data_on_hand": false,
+      "expected_verdict": "likely-null-to-thin \u2014 published proxy lifts win-rate 51.4->54.5% (~3pt) BEFORE Kalshi's ~1.75c/side fee, which plausibly eats most of a 2-5c move. Real statistical lead-lag, but net retail edge probably ~0; only positive on liquid high-imbalance near-close contracts. Build the single-venue OFI control FIRST to check the x-venue leg adds anything.",
+      "rationale": "Documented (Ng et al: Polymarket leads Kalshi) and distinct from the static-arb NULL because it's directional-timing not gap-capture. But needs forward Kalshi collection and the fee likely consumes it. Validate single-venue imbalance predictor as the null-check before building latency infra."
+    },
+    {
+      "rank": 7,
+      "name": "Reward-aware passive two-sided LP on calm long-dated election markets",
+      "class": "MM",
+      "spec": "Universe: Polymarket reward-enabled politics markets, >60d to catalyst, mid in [0.20,0.80], 7d realized vol below quantile. Post two-sided limits at d=max_incentive_spread (no tighter than natural spread), size>=min_incentive_size. Accrue reward score S=((v-s)/v)^2 with Qmin boost + c=3.0 single-side penalty; daily PnL = reward_share + spread_capture - adverse_selection (realized resolution PnL on net inventory). Stop a market if rolling adverse-selection > k*accrued rewards. Adverse-selection-conditioned shading: quote tight ONLY when toxicity (OFI, size-Herfindahl, time-to-catalyst) low; widen/withdraw before news.",
+      "data_needed": "Reward config time series (rank-3 FORWARD-only) + intraday book/fills (rank-4 WS) + onchain fills for adverse-selection. NOT backtestable on daily archive \u2014 forward/paper only.",
+      "data_on_hand": false,
+      "expected_verdict": "coin-flip \u2014 the one MM angle with a DOCUMENTED positive subsidy that could clear adverse selection on calm markets. Uninformed spread capture alone is net-negative (politics maker excess only +0.51%, captured by skilled traders); rewards+rebates are the whole thesis. Net APR genuinely unknown; program docs themselves decline to claim stable positive return.",
+      "rationale": "Genuinely-new (subsidy layer the project lacks entirely) but FORWARD-ONLY \u2014 reward history is irrecoverable. Rank-3 capture must start now; backtest is months away. Lower rank purely on data-readiness, not on promise."
+    },
+    {
+      "rank": 8,
+      "name": "Intraday complementary-token convergence (YES+NO->1) with reversion timer",
+      "class": "microstructure",
+      "spec": "Per-minute mid for each outcome token + complement from OrderFilled. Signal when |P_yes+P_no-1|>theta (start 2c after fees). Buy cheaper synthetic leg only if fillable depth>=S_min locks >=theta-fees edge. Exit when sum reverts within 0.5c OR after era-adaptive max-hold T (read realized half-life from trailing window; refuse if half-life<exec latency). Reject penny-grid-only signals (require >1 tick beyond grid).",
+      "data_needed": "OrderFilled fills both legs + complement map + fees. Needs rank-1/rank-2 to scale beyond 2 marquee races.",
+      "data_on_hand": true,
+      "expected_verdict": "likely-null \u2014 this is the intraday version of the Dutch-book arb already proven NULL; survivors were penny-grid artifacts. Early-2024 deviations persisted hours (lambda~0.53) but collapsed to sub-minute by Oct-2024 (lambda~0.01). Biggest deviations sit in thin new markets where fillable size is tiny. Possibly exploitable ONLY in a narrow early-market regime.",
+      "rationale": "Worth running as the rigorous trade-level kill-test of the static-arb NULL (does intraday data revive it? prior verdict says no). Low expected payoff but cheap on data already on hand; documents whether the era-specific early-market window is real."
+    },
+    {
+      "rank": 9,
+      "name": "Probit/calibration debiasing of raw price (early, uncertain, thin races)",
+      "class": "fundamentals",
+      "spec": "debiased_prob=Phi(c_T*Phi^-1(price)), c_T (~1.64) fit OOS on prior cycles only. Bet when |debiased-price|>tau after fees+half-spread; fractional-Kelly. Restrict to T>60-100d AND 0.15<price<0.85 (Rothschild's where-the-edge-lives). Hold to resolution. Placebo: shuffle race labels -> collapse.",
+      "data_needed": "Daily prices at multiple horizons + outcomes (HAVE), c_T fit on prior cycles (HAVE), fees.",
+      "data_on_hand": true,
+      "expected_verdict": "likely-null-to-coin-flip \u2014 this is essentially the favorite-longshot debias (#1) re-expressed via probit, concentrated early-cycle. Largest gaps sit exactly where fees/spread bite; modern venues likely better-calibrated than 2004-08 Intrade. Mostly subsumed by #1; run as a robustness variant, not a separate bet.",
+      "rationale": "Near-duplicate of #1's compression mechanism; keep ONLY as the early-cycle/thin-market robustness arm to test whether the edge concentrates where Rothschild says. Do not double-count as independent alpha."
+    },
+    {
+      "rank": 10,
+      "name": "Daily negative-serial-correlation mean-reversion (overlay/placebo baseline)",
+      "class": "news-drift",
+      "spec": "On daily closes, after a day with |dP| above 90th pctile of that market's moves, place a 1-day fixed-small reversion bet opposite the move; exit next close. Per-market caps; liquidity floor.",
+      "data_needed": "Daily-close panel (HAVE hf_token_prices.parquet). No new data.",
+      "data_on_hand": true,
+      "expected_verdict": "likely-null as alpha \u2014 daily analogue of the Vanderbilt 58%-negative-serial finding; granularity-limited (96% midnight-stamped). Serves as a low-effort baseline/placebo against the intraday event-study (#4), not a tradeable strategy after spread.",
+      "rationale": "Cheap, runs immediately on daily data, and acts as the honest baseline/placebo for the intraday news-drift class. Keep as a control, not a profit thesis."
+    }
+  ],
+  "killed_redundant": [
+    "Cycle-level / partisan directional debias (partisan-polling-error) \u2014 KILLED: sign of national polling bias flips cycle-to-cycle and is not ex-ante predictable; only ~5 truly independent cycles; once you condition on polls the market adds nothing. Run ONLY as the formal pre-registered kill-test to document the NULL, never as a bet.",
+    "Gelman state-relative cross-sectional tilt \u2014 KILLED as tradeable: predicts relative state lean not market mispricing, swamped by the common national shock, and any <1-2pt relative edge sits inside the bid-ask+fee band on daily data; also requires simultaneous two-leg fills already flagged untradeable.",
+    "Static cross-venue arbitrage (Polymarket vs Kalshi vs PredictIt gap-capture) \u2014 ALREADY NULL: legs non-simultaneous or untradeable (PredictIt no order API, Polymarket-intl US-geoblocked). Superseded by the simultaneity-fixed directional lead-lag (#6), which is a different mechanism.",
+    "Logical/Dutch-book sum-to-one & parlay arb at daily granularity \u2014 ALREADY NULL: ~0 survive fees+fillability; survivors were penny-grid rounding artifacts. Only the intraday early-market version (#8) is worth a kill-test, and even that is expected null.",
+    "Daily-close 'beat the line ~1 week out' forecasting (any model: fundamentals, blend, debias-as-forecast) \u2014 ALREADY NULL: closing price efficient at this horizon, no model beats raw price OOS; literature shows markets beat polls MORE at long horizons, so it extends to months out too.",
+    "Model-as-prior / fundamentals blend & long-horizon 50%-decompression bets \u2014 KILLED as standalone alpha: fundamentals models have ~3-5pt OOS MAE (\u22483x WORSE than the market's ~1.3pt); decompression bias measured at only ~0.72pt and shrinking \u2014 un-tradeable after fees. Fundamentals data kept ONLY to define the thin-early-market gate for #2/#9, not as a forecaster.",
+    "Early-trigger latency capture (AP/Decision-Desk calls) \u2014 UNTRADEABLE/UN-BACKTESTABLE here: operational latency arms-race vs incumbent bots, requires paid election-night feed, and no historical election-night tick tape exists to backtest. Drop.",
+    "UMA dispute-window reaction as a CORE strategy \u2014 DEMOTED to lottery: real per-event payoffs (4-9x) but a handful of disputes/year, direction is whale-dependent not rule-dependent, un-backtestable on daily data. Keep the dispute-REJECTION filter (load-bearing for #2); drop the dispute-front-run as anything but a tiny side bet.",
+    "Reward-arbitrage worst-case feasibility screen & pure subsidy-harvest baseline \u2014 FOLDED into #7 as its internal null-test, not a separate algorithm.",
+    "Cross-domain sports->elections calibration-CONSTANT transfer \u2014 KILLED: Le (2026) shows point-calibration is domain-specific (sports theta~0.9-1.1 vs politics ~1.31-1.83); transferring the constant is invalid. Keep ONLY the maker-edge replication harness as an execution/fee-model VALIDATOR (can our backtester reproduce Becker's +1.12% / Whelan's +2.6% where it provably exists?), not as election alpha."
+  ],
+  "overall_honest_take": "Honest verdict: there is ONE credible, repeatable, on-data-already edge \u2014 the favorite-longshot / political-underconfidence debias (buy favorites, short longshots) on fee-free Polymarket politics \u2014 and it is real but MODEST, venue-sensitive, and self-limiting. Multiple independent analysts sized it positive (favorite leg +2-6% pre-fee, the longshot-short the bigger prize), and it backtests TODAY on the daily panel because buy-and-hold-to-resolution is granularity-tolerant. The hard limit is not data, it's power: with only ~28 truly independent resolved race-cycles the cluster-robust CIs will be wide, so even a positive point estimate may not clear significance \u2014 this is why acquiring large independent N (Kalshi corpus, Manifold for dynamics, Betfair international if it ever justifies the cost) matters more than any single clever algorithm. The last-mile convergence carry is a second small, fee-surviving, distinct edge worth a real backtest. Everything in the microstructure/news-drift/smart-money/lead-lag families is GENUINELY NEW relative to the prior null work and deserves to be tested ABOVE naive forecasting \u2014 but the sober prior across all of them is the same shape: the gross signal is real, the net-of-fee-and-spread edge is small, concentrated in thin/illiquid books where it's least fillable, eroded by the 2026 taker fees, and on the follower side (copy-trading) plausibly negative after slippage and ms-latency front-running. The biggest UNFORCED loss would be failing to start the FORWARD captures NOW (CLOB reward config + WebSocket book): that history is irrecoverable, and the MM-subsidy angle is the one place a documented positive subsidy could actually clear adverse selection. So: not a slam-dunk, and for most classes we are likely confirming the null at finer granularity \u2014 but the favorite-longshot + last-mile carry pair is a legitimate, low-cost, immediately-testable shot at a thin-but-real edge, and the trade-level data acquisition (free Data API /trades + Dune key) is high-leverage because it unblocks honest tests of every other class at once. Run the two on-hand favorite-longshot/carry backtests first; let their results decide whether the expensive large-N and forward-capture investments are warranted."
+}

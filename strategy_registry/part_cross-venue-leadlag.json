@@ -1,0 +1,373 @@
+[
+  {
+    "name": "PM->Kalshi simultaneity-fixed lead-lag (taker-fee gated)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket (deeper USDC liquidity, on-chain price discovery) leads Kalshi on the same election contract by a short interval; Kalshi quotes mean-revert toward the lagged Polymarket mid. The edge survives only if the contemporaneous move exceeds combined fee+slippage on the Kalshi leg.",
+    "signal": "On a matched contract pair, compute leader_move = PM_mid(t) - PM_mid(t-lag) using ONLY information available at or before the Kalshi decision timestamp t (no same-bar look-through). Signal = sign(leader_move) when |leader_move| > fee_kalshi + slippage_buffer.",
+    "rule": "Build a contract-match table (same race, same outcome, same threshold). At each Kalshi observation t, if PM moved by >theta over the prior `lag` window and Kalshi has NOT yet moved (|Kalshi_mid(t)-Kalshi_mid(t-lag)| < theta/2), enter Kalshi in PM's direction. Exit when Kalshi_mid converges to within `conv_eps` of PM_mid(t) or after `hold` bars. Size = fixed fraction; never cross more than `max_spread` of book.",
+    "params": {"lag": "[1bar, 2bar, 4bar]", "theta": "[0.02, 0.03, 0.05]", "conv_eps": "0.01", "hold": "[6bar, 24bar]", "fee_kalshi": "as-quoted maker/taker", "slippage_buffer": "0.005"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "outcome", "price", "ts"], "min_independent_N": "60 matched races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_bid", "yes_ask", "ts", "fee"], "min_independent_N": "60 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PM->Kalshi lead-lag (trade-level fills, real fee_usd_taker)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "PM->Kalshi simultaneity-fixed lead-lag (taker-fee gated)",
+    "hypothesis": "Same lead-lag mechanism but using ACTUAL Polymarket trade/fill prints (block_ts) as the leading signal rather than daily mids, so the leader move is measured at true execution granularity and fees are the realized taker fee, not an estimate.",
+    "signal": "leader_move from Polymarket fills: VWAP of fills in (t-lag, t] minus VWAP in (t-2*lag, t-lag]; the lag is wall-clock seconds/minutes from block_ts. Net edge = leader_move - fee_usd_taker/size - kalshi_fee.",
+    "rule": "Stream PM fills; when cumulative signed PM flow over `lag` exceeds `flow_theta` USDC and price moved >theta, place a same-direction Kalshi order at the next available Kalshi quote >= `latency` after the PM print. Exit on convergence or `hold`. Reject any trade whose modeled net-of-fee edge < 0.",
+    "params": {"lag": "[60s, 300s, 900s]", "theta": "[0.015, 0.03]", "flow_theta": "[5000, 25000 USDC]", "latency": "[5s, 30s, 120s]", "hold": "[15m, 1h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side", "fee_usd_taker", "outcome_won"], "min_independent_N": "40 races with dense fills", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_bid", "yes_ask", "ts"], "min_independent_N": "40 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "PM->Manifold real-money lead (mana is play-money, treat as sentiment)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "PM->Kalshi simultaneity-fixed lead-lag (taker-fee gated)",
+    "hypothesis": "Polymarket real-money price leads Manifold's play-money LMSR price; Manifold lags because mana has no opportunity cost and traders are slower. Tradable ONLY in the reverse: Manifold provides NO executable edge (no real payout), so this tests whether the LEAD direction predicts later PM moves at all, i.e., Manifold as a noisy confirmation, not a venue to bet on.",
+    "signal": "ccf_peak_lag(PM_mid, Manifold_prob) and its sign; secondary signal = PM_move(t-lag) used to predict Manifold_move(t) (validation only, not tradable) and the residual PM continuation when Manifold has NOT yet caught up.",
+    "rule": "Estimate cross-correlation of PM and Manifold log-odds over each race; if PM reliably leads by lag>0, the tradable leg is PM-continuation: when PM jumps and Manifold has not, BET ON POLYMARKET continuation (not Manifold). Manifold is purely the divergence detector. Size on PM only.",
+    "params": {"lag_grid": "[-12h..+12h]", "min_ccf_peak": "0.3", "continuation_theta": "0.02", "hold": "[6h, 24h]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "ts"], "min_independent_N": "50 races", "on_hand": true},
+      {"name": "manifold_bets", "granularity": "trade", "fields": ["contractId", "prob_after", "ts", "amount"], "min_independent_N": "50 matched markets", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Hayashi-Yoshida lead-lag estimator (async, non-overlapping fills)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Standard CCF on resampled bars is biased by the Epps effect and synchronization; the Hayashi-Yoshida cumulative covariance estimator on asynchronous tick/fill streams gives an unbiased lead-lag direction between PM fills and Kalshi quote changes, revealing the true leader without resampling artifacts.",
+    "signal": "HY cross-covariance HY(theta) over a grid of candidate lead offsets theta; estimated lead = argmax_theta |HY(theta)| / sqrt(var_PM*var_Kalshi). Sign of HY at the peak = which venue leads.",
+    "rule": "Per race, compute HY contrast across overlapping return intervals of PM fills vs Kalshi quote ticks for theta in a grid. If a stable nonzero lead emerges out-of-sample (sign consistent on discovery split), trade the LAGGING venue toward the leader after each leader move, net-of-fee gated. Discard races where HY peak is within noise band (bootstrap CI includes 0).",
+    "params": {"theta_grid": "[-600s..600s step 30s]", "min_HY_z": "2.0", "trade_gate_theta": "0.02", "hold": "[30m, 2h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "30 dense races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_bid", "yes_ask", "ts"], "min_independent_N": "30 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "CCF-peak directional lead-lag (resampled mids, Epps-aware)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Hayashi-Yoshida lead-lag estimator (async, non-overlapping fills)",
+    "hypothesis": "A simpler resampled cross-correlation peak still identifies the leader at coarser daily/hourly granularity where the Epps effect is weak; used as the cheap on-hand-data version of HY when only the daily panel exists.",
+    "signal": "argmax_k corr(dPM_log_odds(t), dKalshi_log_odds(t-k)) over lag k; tradable only if peak |corr| > thresh AND peak at k!=0.",
+    "rule": "Compute lagged correlation on the daily resolved panel across many races pooled; if leader is consistent, on each new day trade the lagging venue toward yesterday's leader move when the lagging venue under-reacted. Gate by fee+spread.",
+    "params": {"resample": "[1h, 6h, 1d]", "lag_grid": "[-5..5 bars]", "min_corr": "0.25", "underreact_eps": "0.015"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "ts"], "min_independent_N": "80 races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "80 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Triangular consistency among 3+ correlated election markets",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Three logically linked markets (e.g. 'Party wins Presidency', 'Party wins state X', and a conditional 'wins given X') must satisfy a probability identity; transient violations across venues create a convergence trade on the most mispriced leg, exploitable when the violation exceeds round-trip fees on the cheapest-to-trade leg.",
+    "signal": "residual = P(A) - g(P(B), P(C)) where g encodes the logical/Bayesian relation (e.g. P(presidency) consistent with weighted sum of state outcomes). Signal magnitude = |residual| net of fees on all involved legs.",
+    "rule": "Define the identity per triangle. When |residual| > sum_of_fees + buffer, take the single leg whose individual price most deviates from its identity-implied value (lowest-fee, most-liquid leg), direction toward identity. Hold until residual < `close_eps` or legs resolve. Skip if any leg illiquid.",
+    "params": {"triangle_def": "presidency~sum(states) | nominee~sum(primaries)", "buffer": "[0.02, 0.04]", "close_eps": "0.01", "min_leg_liquidity_usd": "5000"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "outcome", "price", "ts", "race_meta"], "min_independent_N": "25 triangles", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "25 triangles", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Triangular electoral-college sum constraint (states->national)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Triangular consistency among 3+ correlated election markets",
+    "hypothesis": "The national winner market must be consistent with the EV-weighted, correlation-adjusted aggregation of individual state markets; when the national price diverges from a Monte-Carlo aggregation of state markets (with a fitted correlation), the national leg is the trade.",
+    "signal": "P_national_implied = MonteCarlo(state_prices, corr_matrix) -> compare to traded P_national. Signal = P_national_traded - P_national_implied.",
+    "rule": "Fit/assume a state-correlation rho. Simulate EV outcomes from state market probs to get implied national prob. If traded national diverges by > divergence_theta beyond fee, fade the national leg toward the implied value. Re-estimate rho on discovery split only.",
+    "params": {"rho": "[0.3, 0.5, 0.7]", "n_sims": "20000", "divergence_theta": "[0.03, 0.06]", "hold": "[1d, 7d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "state", "ev_weight", "price", "outcome"], "min_independent_N": "2-3 cycles of state sets", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Primary-bracket exhaustiveness convergence (sum-to-one across venues)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Triangular consistency among 3+ correlated election markets",
+    "hypothesis": "In a multi-candidate nomination market the sum of mutually-exclusive candidate Yes-prices should equal 1 (minus overround); cross-venue, one venue may carry a larger overround/underround. The trade is on the single candidate whose cross-venue price gap is largest after normalizing each venue's book to sum-to-one.",
+    "signal": "For candidate i: gap_i = norm_PM(i) - norm_Kalshi(i) where norm divides by the venue's bracket sum. Trade candidate with max |gap_i| net of fees.",
+    "rule": "Normalize each venue's full candidate bracket to remove overround. Rank candidates by cross-venue normalized gap. Enter the top-|gap| candidate on the cheaper venue toward the consensus normalized price; exit on convergence. Require the full bracket be quoted on both venues.",
+    "params": {"min_bracket_coverage": "0.9", "gap_theta": "[0.025, 0.05]", "hold": "[1d, 5d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "candidate", "price"], "min_independent_N": "15 primary brackets", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "candidate", "yes_mid"], "min_independent_N": "15 brackets", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Venue-divergence convergence (cointegration spread reversion)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "PM and Kalshi log-odds for the same contract are cointegrated; the spread is stationary and mean-reverts. When the spread breaches a band (in standard deviations, after fees), short the rich venue and long the cheap venue; converges by resolution at the latest.",
+    "signal": "spread(t) = logit(PM_mid) - logit(Kalshi_mid); z = (spread - rolling_mean)/rolling_std. Entry signal when |z| > z_in and net-of-fee spread > 0.",
+    "rule": "Per matched pair, estimate rolling spread stats on the discovery split. Enter the two-leg convergence trade (buy cheap, sell rich) when |z|>z_in; exit when |z|<z_out or on resolution. Net edge must clear fees on BOTH legs. Cap position by min-liquidity leg.",
+    "params": {"window": "[10, 30 bars]", "z_in": "[1.5, 2.0, 2.5]", "z_out": "[0.0, 0.5]", "both_leg_fee_clear": "true"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "ts"], "min_independent_N": "60 matched pairs", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "60 matched pairs", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "One-sided divergence convergence (single executable leg only)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Venue-divergence convergence (cointegration spread reversion)",
+    "hypothesis": "When only one venue is cheaply tradable (e.g. the other is illiquid or fee-prohibitive), the convergence trade reduces to a single-leg directional bet on the cheap venue toward the cross-venue consensus mid, accepting outright price risk.",
+    "signal": "consensus_mid = liquidity-weighted average of PM and Kalshi mids; signal = consensus_mid - cheap_venue_mid; trade only the cheap, liquid leg.",
+    "rule": "Compute liquidity-weighted consensus. If cheap venue deviates from consensus by > theta net of its own fee, take single-leg directional position toward consensus. No hedge leg. Exit on convergence or resolution. Higher variance than two-leg; size smaller.",
+    "params": {"theta": "[0.02, 0.04]", "liq_weight": "size_usd", "size_scale": "0.5x of two-leg", "hold": "[1d, 7d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "size_usd"], "min_independent_N": "60 pairs", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "yes_mid", "volume"], "min_independent_N": "60 pairs", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Divergence convergence with asymmetric fee/overround tilt",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Venue-divergence convergence (cointegration spread reversion)",
+    "hypothesis": "The equilibrium spread between venues is NOT zero but a structural bias equal to the difference in overround/fee structure; naive zero-mean convergence over-trades. Centering the spread on the fitted structural bias improves the signal.",
+    "signal": "spread_adj(t) = spread(t) - structural_bias_hat, where structural_bias_hat is the median historical spread per venue-pair; z computed on spread_adj.",
+    "rule": "Fit structural_bias per venue-pair on discovery split. Trade convergence only on the de-biased spread. This explicitly tests whether the proven-null static-arb failure was a bias-misspecification rather than a true-edge.",
+    "params": {"bias_window": "full discovery split", "z_in": "[1.8, 2.4]", "robust_center": "median"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["cid", "pm_mid", "kalshi_mid", "ts"], "min_independent_N": "60 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Latency-arb proxy: on-chain block-time reaction window",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Polymarket prices update at on-chain block cadence (block_ts), while Kalshi/centralized venues update continuously; in the seconds after a large PM fill confirms on-chain, the centralized venue has not yet re-quoted, leaving a brief proxy 'latency' window. We do NOT claim sub-second HFT; we test a realistic minutes-scale reaction window with explicit modeled latency.",
+    "signal": "post_print_window flag: a PM fill with size_usdc > big_fill at block_ts; signal active for [block_ts+latency, block_ts+window] on the centralized venue if it has not yet moved by >half the PM move.",
+    "rule": "On each big PM print, after `latency` (modeling our own execution delay), check Kalshi: if Kalshi mid still stale, enter same-direction; exit when Kalshi catches up or window closes. Apply realistic latency and fees; report how edge decays as latency grows (the honest erosion curve).",
+    "params": {"big_fill": "[10k, 50k USDC]", "latency": "[5s, 30s, 120s, 300s]", "window": "[2m, 10m]", "stale_eps": "half PM move"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "side"], "min_independent_N": "30 dense races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_bid", "yes_ask", "ts"], "min_independent_N": "30 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Latency-arb proxy erosion sweep (edge vs latency curve)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Latency-arb proxy: on-chain block-time reaction window",
+    "hypothesis": "The whole point is honesty: sweep modeled latency from optimistic to realistic and show net edge -> 0. This variant exists to quantify exactly how much of any apparent latency edge is destroyed by realistic execution delay + fees, serving as a placebo-style control.",
+    "signal": "Same big-print signal, evaluated at a dense latency grid; output is net_edge(latency) rather than a single trade rule.",
+    "rule": "For each latency in the grid, run the latency-arb proxy and record net-of-fee PnL. The 'strategy' is declared promising ONLY if net edge remains > 0 at the most realistic latency (>=120s for a retail bettor). Otherwise tagged null. This is a deliberately self-falsifying control.",
+    "params": {"latency_grid": "[1s,5s,15s,30s,60s,120s,300s,600s]", "report": "net_edge_per_latency", "promising_gate": "edge>0 at latency>=120s"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc", "fee_usd_taker"], "min_independent_N": "30 races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_bid", "yes_ask", "ts"], "min_independent_N": "30 races", "on_hand": false}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Order-flow leader: signed PM flow predicts cross-venue move",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "It is not the PRICE move but the signed dollar ORDER FLOW on Polymarket (informed taker aggression) that leads the other venue. Large net buy/sell USDC flow precedes Kalshi re-pricing more reliably than the realized PM price change (which can be noise).",
+    "signal": "ofi = sum(side_sign * size_usdc) over (t-window, t] on PM fills (order-flow imbalance). Signal = sign(ofi) when |ofi| > flow_theta and Kalshi has not yet moved.",
+    "rule": "Compute rolling PM OFI. When |OFI| exceeds threshold and the centralized venue lags, trade the lagging venue in the OFI direction. Exit on convergence/hold. Compare OFI-leader vs price-leader to see which truly leads (OFI expected stronger).",
+    "params": {"window": "[5m, 30m, 2h]", "flow_theta": "[10k, 50k USDC]", "hold": "[30m, 4h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "size_usdc", "side", "price"], "min_independent_N": "30 dense races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "30 matched races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Large-print 'whale' lead, cross-venue follow",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Order-flow leader: signed PM flow predicts cross-venue move",
+    "hypothesis": "Single very large Polymarket prints (whale taker orders) carry more information than aggregated flow; the lagging venue follows a whale print's direction. Conditioning on print size rather than windowed imbalance reduces noise.",
+    "signal": "whale_event = a single fill with size_usdc > whale_cut; signal = side of that fill.",
+    "rule": "On each whale print, enter the lagging venue same-direction after `latency`; exit on convergence or `hold`. Filter out prints that move price < min_impact (likely uninformed/structured).",
+    "params": {"whale_cut": "[25k, 100k USDC]", "min_impact": "0.005", "latency": "[30s, 120s]", "hold": "[1h, 6h]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "size_usdc", "side", "price"], "min_independent_N": "25 races", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "25 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Cross-venue spread-momentum (divergence widening continuation)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Opposite of convergence: once a cross-venue spread starts widening on real news (one venue digesting faster), it CONTINUES briefly before converging. The leading venue keeps moving; trade the leader's direction (continuation) rather than fading the gap.",
+    "signal": "spread_velocity = d(spread)/dt; signal = sign of the leading venue's recent move when spread_velocity exceeds a threshold (widening, not snapping back).",
+    "rule": "Detect spread widening with positive velocity persisting `k` bars. Enter the LEADING venue in its move direction (momentum). Exit when spread_velocity flips sign (convergence begins) or hold. This directly contrasts with the convergence template to avoid one-idea redundancy.",
+    "params": {"velocity_theta": "[0.005/bar, 0.01/bar]", "persist_k": "[2,3]", "hold": "[2h, 1d]"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["cid", "pm_mid", "kalshi_mid", "ts"], "min_independent_N": "60 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "likely-null"
+  },
+  {
+    "name": "Resolution-source / oracle latency snipe (UMA settlement lag)",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Cross-venue settlement TIMING differs: real-world result is known, but Polymarket waits for UMA optimistic-oracle resolution while Kalshi settles on its own schedule. In the gap, the still-open venue trades a near-certain outcome away from 0/1, a settlement-latency carry that is a cross-venue timing edge rather than forecasting.",
+    "signal": "known_outcome flag (from real-world result timestamp) AND venue_price still strictly inside (eps, 1-eps); edge = (1 - price) for winning side, minus fees and time-value over the lag.",
+    "rule": "When the real-world result is effectively certain (e.g. AP call timestamp) but a venue's price has not snapped to 0/1, buy the winning side on the laggard venue. Hold to settlement. Only count cases where the result was genuinely public before the price moved (strict timestamp ordering to avoid look-ahead).",
+    "params": {"eps": "[0.02, 0.05]", "result_source": "AP/official call ts", "max_carry_days": "10"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "ts", "outcome", "resolve_ts"], "min_independent_N": "40 near-certain endings", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "settle_ts"], "min_independent_N": "40 endings", "on_hand": false}
+    ],
+    "expected_verdict": "promising"
+  },
+  {
+    "name": "Disputed-oracle divergence (UMA dispute window cross-venue)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Resolution-source / oracle latency snipe (UMA settlement lag)",
+    "hypothesis": "When a Polymarket market enters a UMA dispute/challenge window, its price gets stuck or gaps while the equivalent Kalshi market (different, non-disputable settlement) prices the true outcome; the divergence during the dispute window is a cross-venue mechanic edge on the venue with cleaner settlement.",
+    "signal": "dispute_flag on PM (proposed-vs-disputed price state) AND cross-venue divergence > theta; trade the cleaner-settlement venue toward the true outcome.",
+    "rule": "Detect PM markets in dispute state (price frozen/abnormal). If Kalshi prices the resolved direction with high confidence, take Kalshi toward 0/1 (or fade the mispriced PM if tradable). Hold to settlement. Requires identifying dispute events.",
+    "params": {"theta": "[0.05, 0.1]", "dispute_state": "proposed|disputed", "hold": "to settlement"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "oracle_state"], "min_independent_N": "10 disputed events", "on_hand": false},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid"], "min_independent_N": "10 events", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Settlement-criteria mismatch divergence (contract semantics differ)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Resolution-source / oracle latency snipe (UMA settlement lag)",
+    "hypothesis": "Apparently-identical cross-venue contracts sometimes have subtly different settlement criteria (e.g. 'wins state' vs 'leads certified count', different tie/withdrawal handling). The price gap is REAL value, not arb. The edge is identifying which gaps are spurious (true mispricing) vs structural (semantic), and only trading the spurious ones.",
+    "signal": "gap = PM_price - Kalshi_price for a matched pair; classifier label = structural (keep flat) vs spurious (trade). Signal traded only when classified spurious.",
+    "rule": "Hand/rule-label each matched pair's settlement-criteria equivalence. For pairs labeled truly-equivalent, trade convergence on persistent gaps; for semantically-different pairs, NEVER trade (these are the trap that made static arb look fake). This is a data-hygiene strategy as much as an alpha.",
+    "params": {"equivalence_label": "manual/rule", "gap_theta": "[0.03, 0.06]", "trade_only_if": "equivalent"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["cid", "pm_mid", "kalshi_mid", "settlement_rule_text"], "min_independent_N": "40 vetted pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Le-theta calibration-residual cross-venue trade",
+    "class": "cross-venue",
+    "template_or_variant": "template",
+    "of_template": "",
+    "hypothesis": "Each venue has its own miscalibration curve (favorite-longshot bias differs by venue/clientele). Applying a venue-specific calibration map (Le-2026 theta) to both prices, then comparing CALIBRATED probabilities, isolates true divergence from venue-bias divergence and should beat raw-price cross-venue trades.",
+    "signal": "p_cal_PM = calib(PM_price; theta_PM), p_cal_K = calib(Kalshi_price; theta_K); signal = p_cal_PM - p_cal_K (calibrated divergence).",
+    "rule": "Fit/load theta per venue (Le-2026 matrix on discovery split). Trade convergence on the CALIBRATED divergence rather than raw. Compare against raw-divergence template to verify the calibration adds value. Net-of-fee gate.",
+    "params": {"theta_source": "le_theta_matrix", "calib_form": "logit-shift/Platt", "div_theta": "[0.02, 0.04]"},
+    "data_sources": [
+      {"name": "le_theta_matrix", "granularity": "static", "fields": ["venue", "theta", "se"], "min_independent_N": "n/a (per-venue params)", "on_hand": false},
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["cid", "pm_mid", "kalshi_mid"], "min_independent_N": "60 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Favorite-longshot venue-tilt residual reversion",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Le-theta calibration-residual cross-venue trade",
+    "hypothesis": "One venue systematically overprices longshots (or favorites) relative to another due to clientele (crypto degens vs retail). The residual after fitting a price->price monotone map between venues mean-reverts; trade the residual, not the raw gap.",
+    "signal": "Fit monotone regression Kalshi_price ~ f(PM_price) on discovery; residual r = Kalshi - f(PM). Trade when |r| > r_theta.",
+    "rule": "On discovery split fit f (isotonic). On holdout, when residual exceeds band, fade it (buy cheap leg toward fitted relation). Restricts to liquid pairs. Net-of-fee gate; report per price-bucket since edge likely concentrates in extreme prices.",
+    "params": {"fit": "isotonic/spline", "r_theta": "[0.02, 0.05]", "price_bucket_report": "true"},
+    "data_sources": [
+      {"name": "xvenue_panel", "granularity": "daily", "fields": ["cid", "pm_mid", "kalshi_mid"], "min_independent_N": "80 pairs", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Three-venue median anchor (PM/Kalshi/PredictIt consensus)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Venue-divergence convergence (cointegration spread reversion)",
+    "hypothesis": "With three venues, the cross-venue MEDIAN is a more robust consensus than any pairwise mid; the venue furthest from the median (after fee/overround normalization) reverts toward it. Adding a third venue reduces the chance the 'consensus' is itself the outlier.",
+    "signal": "anchor = median(norm_PM, norm_Kalshi, norm_PredictIt); signal = anchor - venue_i for the most-deviant tradable venue i.",
+    "rule": "Normalize each venue, compute median anchor. Trade the most-deviant LIQUID venue toward the anchor when deviation > theta net of fee. PredictIt overround/withdrawal-fee modeled explicitly. Exit on convergence/resolution.",
+    "params": {"theta": "[0.025, 0.05]", "predictit_fee": "5% profit + 5% withdrawal", "hold": "[1d, 7d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "venue"], "min_independent_N": "40 tri-venue pairs", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "daily", "fields": ["ticker", "yes_mid"], "min_independent_N": "40", "on_hand": false},
+      {"name": "predictit_panel", "granularity": "daily", "fields": ["market", "price"], "min_independent_N": "40", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Granger-causal lead screen + traded follow",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Hayashi-Yoshida lead-lag estimator (async, non-overlapping fills)",
+    "hypothesis": "A Granger-causality test on resampled venue log-odds identifies which venue's past helps predict the other's future; trade only on venue-pairs where Granger causality is significant out-of-sample, following the Granger-leader.",
+    "signal": "Granger F-stat / p-value for PM->Kalshi (and reverse) per pair; lead = direction with significant causality. Trade signal = leader's recent move predicting laggard.",
+    "rule": "Run bivariate VAR / Granger test on discovery split per pair. Keep only pairs with significant one-directional causality (and reject bidirectional/noisy). On holdout, after each leader move, trade laggard toward it, fee-gated. BH-correct across pairs for the screen.",
+    "params": {"var_lags": "[1,2,4]", "granger_alpha": "0.05 BH-corrected", "trade_theta": "0.02", "hold": "[1h, 1d]"},
+    "data_sources": [
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "ts"], "min_independent_N": "60 pairs", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "60 pairs", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "News-shock cross-venue reaction-speed differential",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "Order-flow leader: signed PM flow predicts cross-venue move",
+    "hypothesis": "Conditioning lead-lag on identified NEWS SHOCKS (large simultaneous moves) sharpens the edge: in the minutes after a shock, the faster venue jumps and the slower venue lags. Unconditional lead-lag is washed out by noise; shock-conditional lead-lag may persist.",
+    "signal": "shock_t = a bar where combined |move| > shock_theta across venues; within the post-shock window, signal = leader's move toward which laggard has not yet adjusted.",
+    "rule": "Detect shocks (large moves co-occurring). In the post-shock window only, trade the laggard toward the leader. Outside shocks, stay flat. Reduces trade count but targets the regime where lead-lag is real. Fee-gated, latency-modeled.",
+    "params": {"shock_theta": "[0.04, 0.08]", "post_window": "[5m, 1h]", "trade_theta": "0.02", "latency": "[30s, 120s]"},
+    "data_sources": [
+      {"name": "polymarket_onchain_fills", "granularity": "trade", "fields": ["block_ts", "price", "size_usdc"], "min_independent_N": "25 races w/ shocks", "on_hand": true},
+      {"name": "kalshi_candles", "granularity": "intraday", "fields": ["ticker", "yes_mid", "ts"], "min_independent_N": "25 races", "on_hand": false}
+    ],
+    "expected_verdict": "coin-flip"
+  },
+  {
+    "name": "Manifold-sharp-subset lead validation (no-trade signal export)",
+    "class": "cross-venue",
+    "template_or_variant": "variant",
+    "of_template": "PM->Manifold real-money lead (mana is play-money, treat as sentiment)",
+    "hypothesis": "A subset of high-skill Manifold traders may actually LEAD real-money venues on niche/down-ballot markets that real-money venues cover thinly; their consensus move predicts a later PM/Kalshi move. Tradable on PM/Kalshi (real money), using Manifold sharps as a free leading indicator.",
+    "signal": "sharp_consensus_move = change in volume-weighted prob from top-Brier Manifold traders over window; signal predicts PM/Kalshi move on the matched thin market.",
+    "rule": "Rank Manifold traders by historical Brier on RESOLVED markets (discovery split only, no leakage). Compute their consensus shift. When it diverges from current PM/Kalshi price by > theta, trade the real-money venue toward the sharp consensus. Hold/exit on convergence.",
+    "params": {"sharp_top_pct": "[5%, 10%]", "window": "[6h, 2d]", "theta": "[0.03, 0.06]", "thin_market_only": "true"},
+    "data_sources": [
+      {"name": "manifold_bets", "granularity": "trade", "fields": ["userId", "contractId", "prob_after", "ts", "amount"], "min_independent_N": "40 thin markets", "on_hand": false},
+      {"name": "resolved_panel_daily", "granularity": "daily", "fields": ["cid", "price", "outcome"], "min_independent_N": "40 matched", "on_hand": true}
+    ],
+    "expected_verdict": "coin-flip"
+  }
+]

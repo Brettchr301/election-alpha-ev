@@ -1,0 +1,111 @@
+{
+  "ran_ok": true,
+  "panel_rows": 403,
+  "venue_pairs_present": [
+    "polymarket|predictit"
+  ],
+  "races": 17,
+  "windows_h": [
+    1,
+    24
+  ],
+  "fees_applied": {
+    "polymarket": "2% taker on notional (gas+spread proxy), no withdrawal fee",
+    "predictit": "5% on profit + 10% on withdrawal (round-trip)",
+    "kalshi": "1% taker (NOT PRESENT in data -> never used as a leg)"
+  },
+  "simultaneity": "both legs pre-resolution (as_of<election_date); nearest-time merge_asof; window_h in {1,24}",
+  "true_arb": {
+    "total_observations": 403,
+    "total_true_arbs_surviving_fees_relaxed_24h": 6,
+    "total_true_arbs_surviving_fees_strict_1h": 0,
+    "simultaneity_sensitivity": {
+      "dt_le_60min": {
+        "n_true_arbs": 0,
+        "races": [],
+        "max_net_locked": null
+      },
+      "dt_le_360min": {
+        "n_true_arbs": 0,
+        "races": [],
+        "max_net_locked": null
+      },
+      "dt_le_720min": {
+        "n_true_arbs": 1,
+        "races": [
+          "RACE|2022|SENATE|NC"
+        ],
+        "max_net_locked": 0.0218
+      }
+    },
+    "by_venue_pair": {
+      "window_1h": {
+        "polymarket|predictit": {
+          "n_observations": 12,
+          "n_true_arbs": 0,
+          "total_net_locked_profit_per_unit": 0.0,
+          "total_capital_deployed": 0.0,
+          "capital_weighted_return": 0.0,
+          "capital_weighted_annualized": null,
+          "profit_per_dollar_locked": 0.0,
+          "best_gross_spread": 0.0722,
+          "best_net_locked_profit": -0.07235
+        }
+      },
+      "window_24h": {
+        "polymarket|predictit": {
+          "n_observations": 391,
+          "n_true_arbs": 6,
+          "total_net_locked_profit_per_unit": 0.1331,
+          "total_capital_deployed": 5.1121,
+          "capital_weighted_return": 0.02604,
+          "capital_weighted_annualized": 0.18733,
+          "profit_per_dollar_locked": 0.02604,
+          "best_gross_spread": 0.1824,
+          "best_net_locked_profit": 0.05
+        }
+      }
+    },
+    "verdict": "ZERO true market-neutral arbs survive under a real (<=1h) simultaneity gate. The 6 apparent locks in the 24h-relaxed window are STALE-QUOTE ARTIFACTS: all from 2022 SENATE NC, pairing a moving Polymarket quote against a PredictIt quote 8-22h away that was pinned at 0.72-0.77 (only 6 distinct timestamps). That is the fresh-vs-stale trap, not a lock. PredictIt's 5%-profit + 10%-withdrawal round-trip alone demands >~16pt of edge; max <=1h spread is 7.2pt.",
+    "note": "TRUE market-neutral two-leg lock requires net profit>0 in BOTH resolution branches after round-trip fees on BOTH legs. No depth/liquidity in data -> apparent at quoted price; needs live order-book confirmation."
+  },
+  "convergence": {
+    "note": "Outcome-dependent relative-value: bet cheaper winner-side venue, hold to resolution. Weaker claim than true arb. CI clustered by race_key (17 clusters).",
+    "CAVEAT_HINDSIGHT": "winp is defined as P(SAME winner side) where the reference side IS the realized winner (panel construction). Betting the cheaper *winner-side* venue therefore bets on the already-known winner -> the 99% win rate and +0.30 EV/bet are INFLATED by hindsight, not a tradable signal. A genuine convergence test must pick the off-consensus side BEFORE knowing the outcome and average over BOTH winners and losers; that requires the full resolved panel, not this winner-oriented arb substrate. Treat these EVs as an UPPER BOUND under perfect winner foresight, consistent with the v2 finding that 'beat-the-line' forecasting is a null OOS.",
+    "annualization_note": "hold floored at 7d, capped at 100x/yr; sub-week holds near resolution otherwise explode.",
+    "by_window_and_pair": {
+      "window_1h": {
+        "polymarket|predictit": {
+          "ev_per_bet": 0.18699,
+          "ci95_lo": 0.08582,
+          "ci95_hi": 0.28816,
+          "se": 0.05162,
+          "n_clusters": 7,
+          "n_obs": 12,
+          "ev_annualized": 18.5726,
+          "ev_ann_ci95": [
+            -8.77214,
+            45.91734
+          ],
+          "win_rate": 0.9167
+        }
+      },
+      "window_24h": {
+        "polymarket|predictit": {
+          "ev_per_bet": 0.29876,
+          "ci95_lo": 0.21229,
+          "ci95_hi": 0.38523,
+          "se": 0.04412,
+          "n_clusters": 17,
+          "n_obs": 391,
+          "ev_annualized": 21.35014,
+          "ev_ann_ci95": [
+            10.94192,
+            31.75836
+          ],
+          "win_rate": 0.9923
+        }
+      }
+    }
+  }
+}

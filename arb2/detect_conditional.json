@@ -1,0 +1,153 @@
+{
+  "detector": "CONDITIONAL/NESTED + HEAD2HEAD",
+  "constraint_primary": "P(pres) <= P(nom)  [violation = SHORT pres + LONG nom]",
+  "constraint_strong": "P(pres) >= P(nom)+P(party_general)-1  (coverage null: no per-candidate party-general leg)",
+  "fee_model": {
+    "fee_per_leg": 0.02,
+    "n_legs": 2,
+    "total_round_trip_fee": 0.04
+  },
+  "simultaneity_window_hours": 24,
+  "preresolution_cutoff_days": 7,
+  "n_clean_pres_nom_pairs": 9,
+  "raw_gross_logical_violations": 39,
+  "net_violations_after_fees": 0,
+  "max_gross_edge": 0.016,
+  "max_net_edge": -0.024,
+  "by_cycle_venue": {
+    "2024|polymarket": {
+      "pairs": 9,
+      "simultaneous": 1207,
+      "gross_violations": 39,
+      "net_violations": 0,
+      "max_gross": 0.016
+    }
+  },
+  "head2head": {
+    "n_groups": 1,
+    "n_members": 1,
+    "note": "Only 1 H2H group ('Presley (D) vs Reeves (R)' 2023 MS governor) with a SINGLE member and NO separable standalone component market in the same event -> nothing to cross-check. Honest null, not inflated."
+  },
+  "pair_detail": [
+    {
+      "candidate": "elizabeth warren",
+      "cycle": 2024,
+      "pres_uid": "poly:253639",
+      "nom_uid": "poly:253842",
+      "n_simultaneous": 93,
+      "n_violations": 0,
+      "n_net_violations": 0,
+      "max_gross": 0.0,
+      "max_net": -0.04,
+      "median_gap": 0.0,
+      "note": "OK"
+    },
+    {
+      "candidate": "gavin newsom",
+      "cycle": 2024,
+      "pres_uid": "poly:253594",
+      "nom_uid": "poly:253698",
+      "n_simultaneous": 170,
+      "n_violations": 2,
+      "n_net_violations": 0,
+      "max_gross": 0.002,
+      "max_net": -0.038,
+      "median_gap": 0.0285,
+      "note": "OK"
+    },
+    {
+      "candidate": "hillary clinton",
+      "cycle": 2024,
+      "pres_uid": "poly:253610",
+      "nom_uid": "poly:253702",
+      "n_simultaneous": 107,
+      "n_violations": 6,
+      "n_net_violations": 0,
+      "max_gross": 0.003,
+      "max_net": -0.037,
+      "median_gap": 0.003,
+      "note": "OK"
+    },
+    {
+      "candidate": "joe biden",
+      "cycle": 2024,
+      "pres_uid": "poly:253592",
+      "nom_uid": "poly:253697",
+      "n_simultaneous": 197,
+      "n_violations": 0,
+      "n_net_violations": 0,
+      "max_gross": 0.0,
+      "max_net": -0.04,
+      "median_gap": 0.46,
+      "note": "OK"
+    },
+    {
+      "candidate": "kamala harris",
+      "cycle": 2024,
+      "pres_uid": "poly:253597",
+      "nom_uid": "poly:253701",
+      "n_simultaneous": 163,
+      "n_violations": 3,
+      "n_net_violations": 0,
+      "max_gross": 0.003,
+      "max_net": -0.037,
+      "median_gap": 0.018,
+      "note": "OK"
+    },
+    {
+      "candidate": "michelle obama",
+      "cycle": 2024,
+      "pres_uid": "poly:253609",
+      "nom_uid": "poly:253703",
+      "n_simultaneous": 184,
+      "n_violations": 20,
+      "n_net_violations": 0,
+      "max_gross": 0.016,
+      "max_net": -0.024,
+      "median_gap": 0.015,
+      "note": "OK"
+    },
+    {
+      "candidate": "nikki haley",
+      "cycle": 2024,
+      "pres_uid": "poly:253593",
+      "nom_uid": "poly:253695",
+      "n_simultaneous": 114,
+      "n_violations": 0,
+      "n_net_violations": 0,
+      "max_gross": 0.0,
+      "max_net": -0.04,
+      "median_gap": 0.009,
+      "note": "OK"
+    },
+    {
+      "candidate": "ron desantis",
+      "cycle": 2024,
+      "pres_uid": "poly:253596",
+      "nom_uid": "poly:253692",
+      "n_simultaneous": 98,
+      "n_violations": 6,
+      "n_net_violations": 0,
+      "max_gross": 0.007,
+      "max_net": -0.033,
+      "median_gap": 0.0035,
+      "note": "OK"
+    },
+    {
+      "candidate": "vivek ramaswamy",
+      "cycle": 2024,
+      "pres_uid": "poly:253598",
+      "nom_uid": "poly:253693",
+      "n_simultaneous": 81,
+      "n_violations": 2,
+      "n_net_violations": 0,
+      "max_gross": 0.012,
+      "max_net": -0.028,
+      "median_gap": 0.003,
+      "note": "OK"
+    }
+  ],
+  "net_opportunities": [],
+  "verdict": "NO executable conditional/nested arbitrage: among 9 clean simultaneous P(pres) vs P(nom) candidate pairs, gross logical violations=39, and 0 survive 4% round-trip fees.",
+  "ran_ok": true
+}
